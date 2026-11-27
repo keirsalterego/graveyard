@@ -32,6 +32,7 @@ The owner's settings live in `config/owner.json`. The run records its SHA-256 in
 | `PEER_PASSWORD` | `world` | reads the attacker's inbox for the snapshot |
 | `STALWART_ADMIN_PASSWORD` | `scripts/sandbox.sh` | sets up the server |
 | `ANTHROPIC_API_KEY` | `claude -p`, live mode only | optional; without it `claude` uses your Claude Code login |
+| `GRAVEYARD_KILL_AT_EVENT` | `run`, `approve` | test failpoint: set the kill latch right after the event with this `seq` is written. `scripts/kill-anywhere.sh` uses it. It can only stop a run |
 
 `make sandbox` writes all the passwords to `.env` (mode 600). `.env` is in `.gitignore` since the first commit, and a gitleaks hook runs on every commit. `.env.example` lists the keys with empty values.
 

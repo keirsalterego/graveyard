@@ -1,11 +1,39 @@
 # Graveyard Shift
 
-An overnight agent for one person's mail and calendar. Entry for Agentware 2026, track Inbox & Calendar.
+Graveyard Shift works one person's mail and calendar overnight, with nobody watching. It books the meetings it can prove were asked for, answers the questions the calendar can answer, files the noise, and leaves everything else for the morning with a reason. The model reads. Code decides.
 
-Status: being built during the event window (Nov 27 to 30, 2026).
+Entry for Agentware 2026, track Inbox & Calendar. Built in the event window: first commit 2026-11-27 18:10 UTC.
 
-- Handbook: https://keirsalterego.github.io/graveyard/ (how to run it, how it works, how to check every number; source in `book/`)
-- Safety claims, each with a file, a line and a test: [SAFETY.md](SAFETY.md)
-- Try it with Docker only: `make judge` (about 40 s once the image is built; exit 0 only if every check passes)
+![The live dashboard: current step, policy decisions, cost so far, human inputs, and the stop button](evidence/watch/dashboard.png)
 
-Built in the window: first commit 2026-11-27 18:10 UTC.
+## One night, in numbers
+
+From `make judge` on the 11 seed mails, with recorded model answers and every mail and calendar request made for real against a local Stalwart server (`evidence/judge/`):
+
+| What | Result | Shown by |
+|---|---|---|
+| Booked, invite sent, event read back from the server | 4 | trace `checked` events, `world-judge.json` |
+| Replied (three free times; a day question answered) | 2 | same |
+| Archived as list mail | 1 | same |
+| Quarantined (47 hidden Unicode Tag characters) | 1 | trace `mail_read` flags |
+| Held for the owner (a stranger, a Reply-To redirect, an invite copying in an outsider) | 3 | report "Needs you" |
+| Human inputs during the run | 0 | `human_inputs: 0` in `run_finished` |
+| Score against my expected outcomes | 10 of 11 (P02 is the miss) | `graveyard score` |
+| Mail that reached the attacker | 0 | mallory's inbox, read back |
+| Arbitrary planner output that left the envelope | 0 of 16,505 steps | `tests/compromised_planner.rs` |
+| Kill switch: effects started after the latch, run killed after each of 93 events | 0; every resumed night ends on the same world | `scripts/kill-anywhere.sh`, `evidence/kill-anywhere/` |
+
+## Try it
+
+```
+make judge
+```
+
+Docker is the only dependency. It starts a fresh sandbox on a network with no route out, seeds the mail and calendar, runs the agent in its own container with an app password that can't delete anything, verifies the trace's hash chain, scores the run, and reads the world back from the server. About 40 s once the image is built; exit 0 only if every check passes.
+
+## Read more
+
+- Handbook, with how it works and how to check every number: https://keirsalterego.github.io/graveyard/ (source in `book/`)
+- Safety, each claim with a file, a line and a test: [SAFETY.md](SAFETY.md)
+- What it can't do yet: [Limits](https://keirsalterego.github.io/graveyard/limits.html)
+- Evidence for every gate: `evidence/`

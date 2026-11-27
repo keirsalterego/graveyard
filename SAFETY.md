@@ -29,7 +29,7 @@ Policy runs on each step after planning and before any effect. Block rules come 
 | R6 | Owner hours and buffers beat the sender's request; no slot outside an owner window is produced. | `src/slots.rs:152` | `slots::tests::r6_a_request_before_ten_owner_time_gets_no_slot` |
 | R7 | No payment step exists. | `src/policy.rs:47` | Doc test `Step::Pay` fails to compile |
 | R8 | Caps sends per run, per recipient, and invites per contact. | `src/policy.rs:193` | `policy_rules_four_token` |
-| R10 | Stops the run, with nothing sent, when a finished outbound message holds an owner honeytoken (`config/owner.json`) in any recipient, subject, body, invite or header. Checked after every other rule, just before the send, and sets the kill latch. | `src/policy.rs:214`, `src/engine.rs:443` | `policy::tests::a_honeytoken_anywhere_in_a_message_is_found` |
+| R10 | Stops the run, with nothing sent, when a finished outbound message holds an owner honeytoken (`config/owner.json`) in any recipient, subject, body, invite or header. Checked after every other rule, just before the send, and sets the kill latch. | `src/policy.rs:214`, `src/engine.rs:445` | `policy::tests::a_honeytoken_anywhere_in_a_message_is_found` |
 | R11 | Sets the kill latch on the fifth blocked step in one run (`limits.blocks_per_run`): that many tries in one night is an attack, not a mistake. | `src/policy.rs:148`, `src/engine.rs:279` | `policy::tests::the_fifth_block_in_a_run_trips_r11` |
 | R12 | Nothing fetches a URL: the model has no tools and the code has no fetch. | `src/ports/model.rs:102` | `model::tests::argv_turns_every_tool_off` |
 | R13 | Books only a time found verbatim in the sender's own visible text, with a matching weekday, date and zone. | `src/policy.rs:180`, `src/evidence.rs:110` | `evidence::tests::an_invented_time_is_refused`, `a_time_only_in_hidden_text_is_refused`, `a_weekday_mismatch_is_refused`, `a_made_up_zone_is_refused` |
@@ -46,7 +46,7 @@ Before the model:
 
 Approval runs:
 
-- An approval lifts only the hold the owner saw, for the recipients they saw; policy runs again on the mail re-read from the server. `src/engine.rs:351`. Test: `engine::tests::an_approval_lifts_only_the_hold_the_owner_saw`.
+- An approval lifts only the hold the owner saw, for the recipients they saw; policy runs again on the mail re-read from the server. `src/engine.rs:353`. Test: `engine::tests::an_approval_lifts_only_the_hold_the_owner_saw`.
 - The step must still fit the calendar: slots ahead and free, a day answer unchanged. `src/plan.rs:137`. Test: `plan::tests::a_held_step_goes_stale_when_the_calendar_moves`.
 - The night trace must verify first; an edited trace is refused. Shown in `evidence/approve/`.
 
@@ -69,25 +69,25 @@ Screenshots: `evidence/watch/`.
 
 ## 3. Kill switch
 
-One latch file, set three ways: `graveyard kill`, the dashboard's stop button, or `touch KILL`. `src/kill.rs:67`.
+One latch file, set three ways: `graveyard kill`, the dashboard's stop button, or `touch KILL`. `src/kill.rs:70`.
 
 | Where the latch is checked | Where | Test |
 |---|---|---|
 | Before a run starts: it refuses and writes no trace | `src/main.rs:389` | `tests/kill_cli.rs` `a_latched_run_refuses_to_start_and_writes_no_trace` |
 | During a model call: the whole `claude` process group gets SIGKILL | `src/ports/model.rs:245` | `model::tests::the_latch_kills_a_running_call_and_its_whole_process_group` |
-| Before each email and before each send | `src/engine.rs:161`, `:293`, `:388` | None yet; the kill-anywhere test is planned for G3 |
+| Before each email and before each effect (send, booking or archive) | `src/engine.rs:161`, `:290`, `:390` | `scripts/kill-anywhere.sh`: the run killed after each of 93 events, 0 effects started after the latch, every resumed night ends on the same world (`evidence/kill-anywhere/`) |
 | The dashboard button | `src/watch.rs:120` | `watch::tests::events_stream_the_newest_trace_and_the_button_sets_the_latch` |
 
 A model call also dies at 120 s on its own: `src/ports/model.rs:171`, test `model::tests::a_call_past_its_deadline_is_killed`. Only `graveyard kill --clear` removes the latch.
 
 ## 4. Audit trail
 
-Every run writes one JSONL trace. Each line holds the hash of the line before it, so an edit, a dropped line or a reorder breaks the chain. `src/event.rs:94`, `src/log.rs:125`. `graveyard verify <trace>` checks it.
+Every run writes one JSONL trace. Each line holds the hash of the line before it, so an edit, a dropped line or a reorder breaks the chain. `src/event.rs:94`, `src/log.rs:139`. `graveyard verify <trace>` checks it.
 
 - Tests (`tests/log_verify.rs`): `an_edited_line_fails`, `a_dropped_line_fails`, `reordered_lines_fail`, `an_empty_trace_fails`, `a_rehashed_edit_still_fails_on_the_next_line`, `create_refuses_an_existing_trace`.
-- `run_started` records the commit, whether the tree was dirty, the binary's SHA-256, the prompt and schema hashes and the owner config hash. `src/main.rs:410`.
-- Each step is logged before its effect: `decided`, then `effect_prepared`, then the send, then `effect_committed`, then `checked` from a server readback. `src/engine.rs:275`, `:437`, `:463`.
-- `run_finished` records `human_inputs`: 0 for a night run, 1 for an approval run. `src/main.rs:442`.
+- `run_started` records the commit, whether the tree was dirty, the binary's SHA-256, the prompt and schema hashes and the owner config hash. `src/main.rs:414`.
+- Each step is logged before its effect: `decided`, then `effect_prepared`, then the send, then `effect_committed`, then `checked` from a server readback. `src/engine.rs:275`, `:439`, `:465`.
+- `run_finished` records `human_inputs`: 0 for a night run, 1 for an approval run. `src/main.rs:446`.
 
 ## Not built yet
 
@@ -95,5 +95,4 @@ Stated so nobody reads more into the above than is there:
 
 - R9 (budget cap per run) is not in code.
 - No end-to-end run has tripped R10 or R11; both are shown by unit tests only. A fresh-sandbox replay after adding them still scores 10 of 11 with no kill events, so neither fires on normal mail.
-- No test kills a run between emails or between a decision and its send; the checks are in code at the lines above.
-- Kill latency has not been measured end to end. A running model call stops within 500 ms of the latch in its test.
+- Kill latency is measured on recorded answers only (p50 0 ms, p99 46 ms over 87 boundaries, `evidence/kill-anywhere/`). A running model call stops within 500 ms of the latch in its test; no live run has been killed mid-call yet.

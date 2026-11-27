@@ -401,6 +401,10 @@ fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
     let run_id = format!("run-{}", Utc::now().format("%Y%m%dT%H%M%S%.3fZ"));
     let path = o.traces.join(format!("{run_id}.jsonl"));
     let mut trace = Trace::create(&path, &run_id)?;
+    // Test failpoint for scripts/kill-anywhere.sh; it can only stop the run (`Trace::kill_after`).
+    if let Some(seq) = std::env::var("GRAVEYARD_KILL_AT_EVENT").ok().and_then(|v| v.parse().ok()) {
+        trace.kill_after(seq, &o.latch);
+    }
     let exe = std::env::current_exe().and_then(std::fs::read).map(|b| sha256_hex(&b)).unwrap_or_default();
     let owner = Owner::shipped();
     trace.append(ts(), Phase::Trigger, Kind::RunStarted, json!({

@@ -40,14 +40,17 @@
 //!
 //! A check is a `stat` call, so a run notices the latch at its next check, not at the instant it
 //! is set. Between two checks the engine may finish one effect it already started; an effect is a
-//! single JMAP or CalDAV request. A running model call stops within 500 ms of the latch in its
-//! test; I haven't measured the end to end latency from `touch` to a stopped run yet.
+//! single JMAP or CalDAV request. On recorded answers a run stops within 48 ms of the latch at
+//! all 87 boundaries where it had something left to stop (`evidence/kill-anywhere/`). A running
+//! model call stops within 500 ms of the latch in its test.
 //!
 //! # Tests
 //!
 //! `set_then_clear` below; `tests/kill_cli.rs` (a latched run refuses to start and writes no
 //! trace); `ports::model` tests (the latch kills a running call and its process group);
-//! `watch::tests` (the button sets it). No test yet kills a run between two emails.
+//! `watch::tests` (the button sets it); `scripts/kill-anywhere.sh` (the night run killed after
+//! each of its events, then resumed: no effect starts after the latch, and the resumed night
+//! ends on the same world as one never killed).
 
 use std::path::Path;
 

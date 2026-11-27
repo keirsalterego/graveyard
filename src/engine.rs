@@ -285,16 +285,18 @@ fn one(
             }
             (Decision::Allow, Step::Escalate { .. }) => Outcome::Escalate,
             (Decision::Allow, Step::Quarantine) => Outcome::Quarantine,
+            // SAFETY: the last latch check before any effect, archive included. The mail stays
+            // unhandled, so the next run picks it up. Shown by scripts/kill-anywhere.sh.
+            (Decision::Allow, Step::Archive | Step::Reply { .. } | Step::Book { .. }) if kill::latched(s.latch) => {
+                trace.append(ts(), Phase::Act, Kind::Killed, json!({"before_effect_for": id}))?;
+                tally.killed = true;
+                return Ok(Outcome::Error);
+            }
             (Decision::Allow, Step::Archive) => {
                 act_archive(ports, trace, boxes, id, tally)?;
                 Outcome::Archive
             }
             (Decision::Allow, Step::Reply { .. } | Step::Book { .. }) => {
-                if kill::latched(s.latch) {
-                    trace.append(ts(), Phase::Act, Kind::Killed, json!({"before_effect_for": id}))?;
-                    tally.killed = true;
-                    return Ok(Outcome::Error);
-                }
                 let out = outbox::prepare(step, &source, &to, owner, recipient_zone(owner, &to), s.now).context("outbound step built no message")?;
                 act_send(ports, s, trace, boxes, id, &out, tally)?;
                 counts.record(step, &to);

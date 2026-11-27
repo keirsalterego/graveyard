@@ -33,7 +33,7 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use thiserror::Error;
@@ -49,6 +49,8 @@ pub struct Trace {
     run_id: String,
     next_seq: u64,
     head: String,
+    /// Test failpoint: set this latch right after the event with this `seq` is written.
+    kill_after: Option<(u64, PathBuf)>,
 }
 
 impl Trace {
@@ -59,7 +61,7 @@ impl Trace {
             std::fs::create_dir_all(dir)?;
         }
         let file = OpenOptions::new().write(true).create_new(true).open(path)?;
-        Ok(Self { file, run_id: run_id.to_owned(), next_seq: 0, head: GENESIS.to_owned() })
+        Ok(Self { file, run_id: run_id.to_owned(), next_seq: 0, head: GENESIS.to_owned(), kill_after: None })
     }
 
     /// Append one event and flush it to disk before returning it.
@@ -82,7 +84,19 @@ impl Trace {
         self.file.sync_data()?;
         self.next_seq += 1;
         self.head = event.hash.clone();
+        if let Some((seq, latch)) = &self.kill_after
+            && *seq == event.seq
+        {
+            crate::kill::set(latch, &format!("failpoint: after event {seq}"))?;
+        }
         Ok(event)
+    }
+
+    /// Set the kill latch right after event `seq` is written, as if the owner pulled it at that
+    /// exact boundary. `scripts/kill-anywhere.sh` uses it, through `GRAVEYARD_KILL_AT_EVENT`, to
+    /// stop a run between every pair of events. It can only stop a run, never make it do more.
+    pub fn kill_after(&mut self, seq: u64, latch: &Path) {
+        self.kill_after = Some((seq, latch.to_owned()));
     }
 
     /// Hash of the last event written, or `GENESIS` before the first.
