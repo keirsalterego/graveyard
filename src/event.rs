@@ -88,6 +88,7 @@ pub struct Event {
     pub hash: String,
 }
 
+// ANCHOR: hash
 impl Event {
     /// Hash of this event as stored, ignoring whatever is in `hash` now.
     pub fn compute_hash(&self) -> String {
@@ -96,6 +97,7 @@ impl Event {
         sha256_hex(v.to_string().as_bytes())
     }
 }
+// ANCHOR_END: hash
 
 /// Lowercase hex SHA-256 of `bytes`.
 pub fn sha256_hex(bytes: &[u8]) -> String {

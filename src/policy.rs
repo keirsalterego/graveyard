@@ -165,6 +165,7 @@ impl Counts {
     }
 }
 
+// ANCHOR: decide
 /// Decide one step. `to` must come from `recipients` for the same step and mail.
 ///
 /// Pure: no I/O, no clock, no model. The same step, mail, owner and counts always give the
@@ -205,6 +206,7 @@ pub fn decide(step: &Step, to: &[String], mail: &Mail, owner: &Owner, counts: &C
     }
     Decision::Allow
 }
+// ANCHOR_END: decide
 
 /// R10: the first honeytoken found anywhere in a message about to leave: recipients, subject,
 /// body, invite, stored event or offer header. Replies are templates (R14), so this should never

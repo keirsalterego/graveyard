@@ -9,3 +9,5 @@
 # run output; kept evidence lives in evidence/
 /traces/
 /reports/
+# mdBook output; the Pages workflow builds it
+/book/book/

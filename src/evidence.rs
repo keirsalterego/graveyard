@@ -104,6 +104,7 @@ pub fn choice(said: ProposalChoice, mail: &Mail) -> Option<usize> {
     (named(n) && (1..=3).filter(|&i| i != n).all(|i| !named(i))).then_some(n)
 }
 
+// ANCHOR: check
 /// Check one extracted time against `mail`. `default_zone` is used when the email names none:
 /// the sender's contact zone, or the owner's.
 pub fn check(t: &TimeRef, mail: &Mail, sent: DateTime<FixedOffset>, default_zone: Tz) -> Result<Verified, Refusal> {
@@ -151,6 +152,7 @@ pub fn check(t: &TimeRef, mail: &Mail, sent: DateTime<FixedOffset>, default_zone
     let zone_named = t.tz.is_some() && t.tz_source == TzSource::Explicit;
     Ok(Verified { from, to, at, part, zone, zone_named, minutes })
 }
+// ANCHOR_END: check
 
 /// Weekdays named in folded text, by whole word.
 fn weekdays(folded: &str) -> Vec<Weekday> {

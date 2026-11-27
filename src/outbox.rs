@@ -92,6 +92,7 @@ pub fn parse_offer(header: &str) -> Option<Vec<Slot>> {
         .collect()
 }
 
+// ANCHOR: prepare
 /// Build the outbound message for `step`, or `None` for a step that sends nothing.
 /// `source` is the inbound Message-ID; `zone` is the recipient's zone for the second clock.
 pub fn prepare(step: &Step, source: &str, to: &[String], owner: &Owner, zone: Tz, now: DateTime<Utc>) -> Option<Outgoing> {
@@ -124,6 +125,7 @@ pub fn prepare(step: &Step, source: &str, to: &[String], owner: &Owner, zone: Tz
     };
     Some(Outgoing { key, message_id, to: to.to_vec(), subject, body, invite, stored, in_reply_to, offer })
 }
+// ANCHOR_END: prepare
 
 impl Outgoing {
     /// The JMAP `Email` object to create in `drafts`.

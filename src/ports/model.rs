@@ -92,6 +92,7 @@ impl Request<'_> {
         sha256_hex(canon.to_string().as_bytes())
     }
 
+// ANCHOR: argv
     /// Arguments for `claude`. `--tools ""` is always there: the model gets no tools at all.
     pub fn argv(&self) -> Vec<String> {
         [
@@ -115,6 +116,7 @@ impl Request<'_> {
         .map(str::to_owned)
         .to_vec()
     }
+// ANCHOR_END: argv
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum, Serialize)]

@@ -36,10 +36,12 @@
 /// Marker that replaces every whitespace run in untrusted text (spotlighting by datamarking).
 pub const MARK: char = '\u{02C6}';
 
+// ANCHOR: untrusted
 /// Text from an email sender. Opaque on purpose.
 #[derive(Clone, PartialEq, Eq, serde::Deserialize)]
 #[serde(transparent)]
 pub struct Untrusted(String);
+// ANCHOR_END: untrusted
 
 impl Untrusted {
     /// Wrap sender text. The only constructor; there is no unwrap.

@@ -147,6 +147,7 @@ fn boxes(m: &Jmap, owner: &Owner) -> Result<Boxes> {
 ///
 /// Only when the run can't start (no mailbox, no calendar) or the trace can't be written. An
 /// error on one mail is recorded as that mail's outcome and the loop goes on.
+// ANCHOR: run
 pub fn run(ports: &Ports, s: &Settings, trace: &mut Trace) -> Result<Tally> {
     let ts = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
     let m = ports.mail;
@@ -174,6 +175,7 @@ pub fn run(ports: &Ports, s: &Settings, trace: &mut Trace) -> Result<Tally> {
     }
     Ok(tally)
 }
+// ANCHOR_END: run
 
 /// One email through all five phases. Returns its outcome; the caller records errors.
 ///

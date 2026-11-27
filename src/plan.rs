@@ -77,6 +77,7 @@ pub struct Facts {
     pub choice: Option<Slot>,
 }
 
+// ANCHOR: step
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Step {
@@ -92,6 +93,7 @@ pub enum Step {
     /// Leave the mail and flag it as an attack in the report.
     Quarantine,
 }
+// ANCHOR_END: step
 
 /// The closed set of replies. Code renders each one; a template has typed slots only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
@@ -141,6 +143,7 @@ pub fn still_true(step: &Step, owner: &Owner, busy: &[Busy], now: DateTime<Utc>)
     }
 }
 
+// ANCHOR: plan
 /// Plan one thread. `now` is the pinned run clock. Pure: the same facts, calendar and clock
 /// always give the same steps, which is what makes a replay reproduce a world digest.
 pub fn plan(f: &Facts, owner: &Owner, busy: &[Busy], now: DateTime<Utc>) -> Vec<Step> {
@@ -202,6 +205,7 @@ pub fn plan(f: &Facts, owner: &Owner, busy: &[Busy], now: DateTime<Utc>) -> Vec<
     let template = if wants_meeting { Template::Alternatives } else { Template::ProposeSlots };
     reply(template, alts)
 }
+// ANCHOR_END: plan
 
 
 #[cfg(test)]

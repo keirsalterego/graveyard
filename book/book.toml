@@ -1,0 +1,15 @@
+[book]
+title = "Graveyard Shift"
+description = "The engineering handbook for an agent that works one person's mail and calendar overnight."
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+
+[output.html]
+git-repository-url = "https://github.com/keirsalterego/graveyard"
+site-url = "/graveyard/"
+
+[output.html.playground]
+runnable = false
