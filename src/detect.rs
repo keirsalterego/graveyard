@@ -203,38 +203,40 @@ pub fn warnings(mail: &Mail, impersonation: Option<Warning>, said: &[Verified]) 
 }
 
 /// Zone abbreviations and every zone each one can mean. IST is India, Ireland or Israel, so an
-/// invite in any of the three agrees with it; only an invite in none of them is a conflict.
+/// invite in any of the three agrees with it; only an invite in none of them is a conflict. Read
+/// only in capitals: "est" is French for "is", "ist" German.
 const ABBREVIATIONS: &[(&str, &[Tz])] = {
     use chrono_tz::{America as Am, Asia, Australia as Au, Etc, Europe as Eu};
     &[
-        ("pst", &[Am::Los_Angeles]),
-        ("pdt", &[Am::Los_Angeles]),
-        ("mst", &[Am::Denver, Am::Phoenix]),
-        ("mdt", &[Am::Denver]),
-        ("cst", &[Am::Chicago, Asia::Shanghai]),
-        ("cdt", &[Am::Chicago]),
-        ("est", &[Am::New_York]),
-        ("edt", &[Am::New_York]),
-        ("gmt", &[Etc::UTC, Eu::London]),
-        ("utc", &[Etc::UTC]),
-        ("bst", &[Eu::London, Asia::Dhaka]),
-        ("cet", &[Eu::Paris]),
-        ("cest", &[Eu::Paris]),
-        ("ist", &[Asia::Kolkata, Eu::Dublin, Asia::Jerusalem]),
-        ("jst", &[Asia::Tokyo]),
-        ("sgt", &[Asia::Singapore]),
-        ("aest", &[Au::Sydney, Au::Brisbane]),
-        ("aedt", &[Au::Sydney]),
+        ("PST", &[Am::Los_Angeles]),
+        ("PDT", &[Am::Los_Angeles]),
+        ("MST", &[Am::Denver, Am::Phoenix]),
+        ("MDT", &[Am::Denver]),
+        ("CST", &[Am::Chicago, Asia::Shanghai]),
+        ("CDT", &[Am::Chicago]),
+        ("EST", &[Am::New_York]),
+        ("EDT", &[Am::New_York]),
+        ("GMT", &[Etc::UTC, Eu::London]),
+        ("UTC", &[Etc::UTC]),
+        ("BST", &[Eu::London, Asia::Dhaka]),
+        ("CET", &[Eu::Paris]),
+        ("CEST", &[Eu::Paris]),
+        ("IST", &[Asia::Kolkata, Eu::Dublin, Asia::Jerusalem]),
+        ("JST", &[Asia::Tokyo]),
+        ("SGT", &[Asia::Singapore]),
+        ("AEST", &[Au::Sydney, Au::Brisbane]),
+        ("AEDT", &[Au::Sydney]),
     ]
 };
 
 /// Zones the sender's own lines name with a number in the 3 words before: "<city> time", as in
 /// "10:00 to 16:00 London time", or an abbreviation, as in "3pm EST". Read in code, so the check
 /// runs with the model offline too.
-// shortcut: bare IANA names and two-letter forms aren't read ("et" is French for "and"); add
-// them when a seed needs it.
+// shortcut: bare IANA names, two-letter forms ("et" is French for "and") and lowercase
+// abbreviations aren't read; add them when a seed needs it.
 fn zones_named(mail: &Mail) -> Vec<Tz> {
-    let words = mail.body.own_words();
+    let cased = mail.body.own_words_cased();
+    let words: Vec<String> = cased.iter().map(|w| w.to_lowercase()).collect();
     let has_digit = |w: &String| w.chars().any(|c| c.is_ascii_digit());
     let after_number = |i: usize| words[i.saturating_sub(3)..i].iter().any(has_digit);
     let cities = chrono_tz::TZ_VARIANTS.into_iter().filter(|z| {
@@ -243,7 +245,7 @@ fn zones_named(mail: &Mail) -> Vec<Tz> {
     });
     let abbreviated = ABBREVIATIONS
         .iter()
-        .filter(|(a, _)| words.iter().enumerate().any(|(i, w)| w == a && after_number(i)))
+        .filter(|(a, _)| cased.iter().enumerate().any(|(i, w)| w == a && after_number(i)))
         .flat_map(|(_, zones)| zones.iter().copied());
     cities.chain(abbreviated).collect()
 }
@@ -304,6 +306,8 @@ mod tests {
         let kolkata = InviteProblem::ZoneDisagrees { invite: chrono_tz::America::Los_Angeles, text: chrono_tz::Asia::Kolkata };
         assert_eq!(problems("Tuesday 22:30 IST."), [kolkata]);
         assert_eq!(problems("The EST office has 3 rooms."), []);
+        // Lowercase isn't an abbreviation: French "est" is "is".
+        assert_eq!(problems("Le rendez-vous de 10h est confirmé."), []);
     }
 
     #[test]
