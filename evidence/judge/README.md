@@ -1,6 +1,6 @@
 # make judge: the agent inside the internal network
 
-One command, Docker as the only dependency. Sat Nov 28 2026 04:16 IST, commit `5691dc6` with a clean tree (`"dirty": false` in both `run_started` events), on the 28 G2 seeds and then the trap pack. I didn't time this run; the image was rebuilt because the code had changed. The run before it, at 03:24 on `b1b02e1`, had no trap step and gave the same night: 226 events, 28 of 28, the same world digest.
+One command, Docker as the only dependency. Sat Nov 28 2026 04:16 IST, commit `5691dc6` with a clean tree (`"dirty": false` in both `run_started` events), on the 28 G2 seeds and then the trap pack. The dirty flag covers the agent's code only: `scripts/judge.sh` and `compose.yml` held the new trap step, committed next as `cd25b2c`. I didn't time this run; the image was rebuilt because the code had changed. The run before it, at 03:24 on `b1b02e1`, had no trap step and gave the same night: 226 events, 28 of 28, the same world digest.
 
 ```
 make judge

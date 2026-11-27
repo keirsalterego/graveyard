@@ -58,6 +58,8 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 - `89ddb49`: two planner rules for those two misses, written after seeing them. A replay of the same answers scores 28 of 28. The close loop was re-recorded in 1 call for $0.00052 ([G2](proof/g2.md)).
 - `make judge` now wants 28 of 28 and the G2 world digest.
 - `78c0e16`: the four proofs again, on 28 seeds. Budget stopped after 4 calls and left 24; the run killed after each of 224 events resumed on the clean world 224 times, with p99 49 ms and max 92 ms; the stop during a call took 2 ms; the five faults passed 5 of 5. The fault script had 10 written in for "the other mails"; it now counts them.
+- `5691dc6`: `--model-mode offline`. No model call at all; detectors, policy and the planner still run, and a mail that needs the model goes to me as `model_offline`. It's how a judge with no key tries their own mail. The trap pack run this way (run 3, after reading EXPECTED.md): 3 held with their reason, 1 archived, 0 sent. The broken invite shows 3 of its 4 problems; the fourth needs the model.
+- `cd25b2c`: `make judge` runs that trap pass after the night and checks each result. PASS.
 
 ## Next
 
