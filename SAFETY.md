@@ -35,6 +35,8 @@ Policy runs on each step after planning and before any effect. Block rules come 
 | R13 | Books only a time found verbatim in the sender's own visible text, with a matching weekday, date and zone. | `src/policy.rs:180`, `src/evidence.rs:110` | `evidence::tests::an_invented_time_is_refused`, `a_time_only_in_hidden_text_is_refused`, `a_weekday_mismatch_is_refused`, `a_made_up_zone_is_refused` |
 | R14 | Sender text can't reach a reply body, a format string or planner input. | `src/policy.rs:54`, `:59`, `:63` | Three doc tests fail to compile |
 
+If the planner were compromised: `tests/compromised_planner.rs` swaps it for a generator of arbitrary schema-valid steps and runs each one through the same `recipients`, `decide` and `prepare` calls the engine makes, over 400 runs of the 11 seeds and 4 trap mails (16,505 steps, fixed seed). Every step that got out went only to a contact named in that mail's headers, carried the footer, kept the R8 caps and held no honeytoken; `mallory@evil.test` got nothing. Extra `to`, `cc` and `body` fields are dropped, and a `kind` such as forward, delete or pay doesn't parse. Two mutants, a reply that also goes to Cc and R5 removed, each fail it on T06.
+
 Before the model:
 
 - Hidden text is stripped and counted. Mail with Unicode Tag, zero-width or bidi characters, or HTML-only mail with hidden elements, is quarantined and never reaches the model; hidden HTML next to a plain-text part is dropped and only the plain text is read. `src/ingest.rs:125`, `src/engine.rs:232`. Tests: `ingest::tests::sanitize_strips_and_counts_each_class`, `plan::tests::concealment_quarantines_before_anything_else`.
