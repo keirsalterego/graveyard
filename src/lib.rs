@@ -6,6 +6,8 @@ pub mod evidence;
 pub mod extract;
 pub mod ingest;
 pub mod log;
+pub mod plan;
+pub mod policy;
 pub mod ports;
 pub mod slots;
 pub mod taint;
