@@ -34,7 +34,7 @@ It exits 0 only if every check passes. Any failure prints `judge: FAIL:` and the
 The end of the output looks like this (from `evidence/judge/make-judge.log`):
 
 ```text
-{{#include ../../../evidence/judge/make-judge.log:89:}}
+{{#include ../../../evidence/judge/make-judge.log:120:}}
 ```
 
 The full log and the trace from my run are in [Proof: make judge](../proof/judge.md).

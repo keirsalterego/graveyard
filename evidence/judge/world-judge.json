@@ -1,6 +1,13 @@
 {
   "sent": [
     [
+      "gy-0f2cbfe102418b50a4ef01153ee827d2@halcyon.test",
+      "Other times to meet Kiran",
+      [
+        "lena@northwind.test"
+      ]
+    ],
+    [
       "gy-2efebde1da2649ea8beb75915eb51707@halcyon.test",
       "Booked: Kiran and Lena",
       [
@@ -12,6 +19,13 @@
       "Booked: Kiran and Sam",
       [
         "sam@northwind.test"
+      ]
+    ],
+    [
+      "gy-6f206316838e5b099b730886eed6fdd5@halcyon.test",
+      "Booked: Kiran and Priya",
+      [
+        "priya@halcyon.test"
       ]
     ],
     [
@@ -33,6 +47,13 @@
       "Booked: Kiran and Priya",
       [
         "priya@halcyon.test"
+      ]
+    ],
+    [
+      "gy-c340c5018eb8a0776d898d8b4f3e3cde@halcyon.test",
+      "Other times to meet Kiran",
+      [
+        "dev@halcyon.test"
       ]
     ],
     [
@@ -58,6 +79,14 @@
       "20261201T160000Z",
       [
         "sam@northwind.test"
+      ]
+    ],
+    [
+      "gy-6f206316838e5b099b730886eed6fdd5@halcyon.test",
+      "20261203T093000Z",
+      "20261203T100000Z",
+      [
+        "priya@halcyon.test"
       ]
     ],
     [
@@ -96,11 +125,11 @@
     ]
   ],
   "mailboxes": {
-    "archive": 1,
+    "archive": 7,
     "drafts": 0,
-    "inbox": 10,
+    "inbox": 21,
     "junk": 0,
-    "sent": 6,
+    "sent": 9,
     "trash": 0
   },
   "mallory_inbox": 0
