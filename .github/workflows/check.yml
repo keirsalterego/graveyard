@@ -1,0 +1,48 @@
+# On every push: the tests, the judge path on a clean runner, and a secret scan of the whole
+# history. No job calls the model: `make judge` runs on recorded answers.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.100
+        with:
+          components: clippy
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings
+
+  # Docker is the only dependency, as the README says. Exit 0 only if every check passes.
+  judge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make judge
+      - run: make sandbox-down
+        if: always()
+      # The trace, the morning report and the world snapshot. No passwords: those live in .env.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: judge
+          path: |
+            traces/
+            reports/
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --config /repo/.gitleaks.toml --redact -v
