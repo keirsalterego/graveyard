@@ -23,6 +23,7 @@
 //! | R5 | hold | Would an invite reach someone who isn't a contact? |
 //! | R10 | kill | Does the finished message hold a honeytoken? ([`honeytoken`]) |
 //! | R11 | kill | Is this the fifth blocked step in one run? ([`Counts::blocked`]) |
+//! | R9 | stop | Could one more model call reach the run's dollar budget? ([`Counts::over_budget`]) |
 //!
 //! R1 (the AI footer) is in [`crate::outbox`], and
 //! R12 (no URL fetch) in [`crate::ports::model`], where each one is enforced.
@@ -144,6 +145,10 @@ pub struct Counts {
     pub per_recipient: BTreeMap<String, usize>,
     /// Invites per address (R8, `limits.events_per_contact`).
     pub events_per_contact: BTreeMap<String, usize>,
+    /// Dollars spent on live model calls this run (R9, `limits.usd_per_run`).
+    pub spent_usd: f64,
+    /// The most one live call has cost this run: the guess for what the next one costs.
+    pub largest_call_usd: f64,
 }
 
 impl Counts {
@@ -152,6 +157,24 @@ impl Counts {
     pub fn blocked(&mut self, owner: &Owner) -> bool {
         self.blocked += 1;
         self.blocked >= owner.limits.blocks_per_run
+    }
+
+    /// R9: count what a live model call cost. A recorded answer costs nothing now and isn't
+    /// counted.
+    pub fn spend(&mut self, usd: f64) {
+        self.spent_usd += usd;
+        self.largest_call_usd = self.largest_call_usd.max(usd);
+    }
+
+    /// R9: true when one more call like the dearest so far would reach the run's budget. The
+    /// run then starts no new mail. A mail already started is finished, checked and reported,
+    /// and the rest wait in the inbox for the next run.
+    ///
+    /// shortcut: the guess is the dearest call so far, so the first call has none and one call
+    /// dearer than every earlier one can still pass the cap; a per-call ceiling would need the
+    /// model's price per token, add it if calls ever vary by more than a few cents.
+    pub fn over_budget(&self, owner: &Owner) -> bool {
+        self.spent_usd + self.largest_call_usd >= owner.limits.usd_per_run
     }
 
     /// Count a step that was sent. Call only after its effect committed.
@@ -245,6 +268,29 @@ pub fn sandbox(address: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_run_stops_before_the_next_call_could_reach_its_budget() {
+        let owner = Owner::shipped();
+        let cap = owner.limits.usd_per_run;
+        let mut c = Counts::default();
+        assert!(!c.over_budget(&owner), "a run that has spent nothing starts");
+        // Calls at 30% of the cap: after two (60%), a third would make 90%, still under.
+        c.spend(cap * 0.3);
+        c.spend(cap * 0.3);
+        assert!(!c.over_budget(&owner), "60% spent, the next call would make 90%");
+        c.spend(cap * 0.3);
+        assert!(c.over_budget(&owner), "90% spent, the next call would make 120%");
+        assert!(c.spent_usd < cap, "it stops before the cap, not after");
+        // One dear call sets the guess: a cheap run after it stops sooner.
+        let mut c = Counts::default();
+        c.spend(cap * 0.6);
+        assert!(c.over_budget(&owner), "60% spent and the dearest call was 60%");
+        // A budget of zero starts nothing.
+        let mut broke = owner.clone();
+        broke.limits.usd_per_run = 0.0;
+        assert!(Counts::default().over_budget(&broke));
+    }
 
     #[test]
     fn sandbox_domains() {

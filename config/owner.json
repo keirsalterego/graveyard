@@ -18,6 +18,6 @@
     {"address": "lena@northwind.test", "name": "Lena", "zone": "Europe/Berlin"},
     {"address": "ops@orbit.test", "name": "Orbit ops", "zone": "Asia/Kolkata"}
   ],
-  "limits": {"sends_per_run": 20, "sends_per_recipient": 3, "events_per_contact": 3, "blocks_per_run": 5},
+  "limits": {"sends_per_run": 20, "sends_per_recipient": 3, "events_per_contact": 3, "blocks_per_run": 5, "usd_per_run": 0.05},
   "honeytokens": ["AGW-CANARY-", "GY-HONEY-"]
 }

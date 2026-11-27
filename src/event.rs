@@ -22,6 +22,7 @@
 //! | `checked` | check | `ok` and what was read back |
 //! | `outcome` | report | `outcome`, and `error` for `ERROR` |
 //! | `killed` | any | where the run stopped, or the rule (R10, R11) that stopped it |
+//! | `budget_reached` | report | R9: `before_email`, `left` in the inbox, `spent_usd`, `largest_call_usd`, `usd_per_run` |
 //! | `run_finished` | report | `tally`, `error`, `human_inputs` |
 //!
 //! Mail bodies are not stored, only their SHA-256 (`blob_sha256`, `body_sha256`). The model's
@@ -66,6 +67,8 @@ pub enum Kind {
     Checked,
     Outcome,
     Killed,
+    /// R9: one more model call could pass the run's dollar budget, so no new mail starts.
+    BudgetReached,
     RunFinished,
 }
 

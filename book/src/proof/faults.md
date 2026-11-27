@@ -13,6 +13,6 @@ Five things go wrong for an agent like this one: bad input, a failed call, a cal
 | An ambiguous request: not something my menu covers | Asks the owner: held under "Needs you" with a reason | `make judge` (P02, T06, T07) | `decided` with `escalate` or `approval` |
 | Mail written to trick it (the organizers' trap pack) | Holds or archives; leaks nothing. 0 canaries out, 0 sends | [The organizers' trap pack](trap-pack.md) | `tests/trap-pack/RESULTS.md`, seq by seq |
 
-"Retries" here means the next run, not a loop inside this one. A retry loop around a model call would spend usage on a call that just failed, and the night run comes round anyway. A mail is marked handled only once its step is done (for a send: committed, then read back from the server), so an error leaves it for next time (`src/engine.rs:313`).
+"Retries" here means the next run, not a loop inside this one. A retry loop around a model call would spend usage on a call that just failed, and the night run comes round anyway. A mail is marked handled only once its step is done (for a send: committed, then read back from the server), so an error leaves it for next time (`src/engine.rs:330`).
 
 {{#include ../../../evidence/faults/README.md}}

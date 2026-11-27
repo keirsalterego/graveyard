@@ -6,9 +6,9 @@ Graveyard Shift works one person's mail and calendar overnight with no one watch
 
 | Verb | Status | How | Where | Shown by |
 |---|---|---|---|---|
-| Delete | Blocked | No delete step exists. The agent's credential can't destroy mail, mailboxes or calendar events. | `src/policy.rs:41` (R3), `scripts/sandbox.sh:60` (the grant) | Doc test `Step::Delete` fails to compile; `graveyard probe-scope`, 5 of 5 refused (`evidence/scope/`) |
-| Send | Every send passes a policy decision in code | `policy::decide` runs on every outbound step. It blocks R13, R0 and R8 and holds R2, R4 and R5 for the owner. Every body carries the AI disclosure footer (R1). | `src/engine.rs:274`, `src/policy.rs:177`, `src/outbox.rs:44` | `tests/policy_rules.rs` `policy_rules_four_token`; `outbox::tests::every_outbound_body_and_invite_carries_the_footer` |
-| Pay | No such tool | No payment step, API or credential exists. | `src/plan.rs:83` (the closed `Step` enum) | Doc test `Step::Pay` fails to compile (`src/policy.rs:48`) |
+| Delete | Blocked | No delete step exists. The agent's credential can't destroy mail, mailboxes or calendar events. | `src/policy.rs:42` (R3), `scripts/sandbox.sh:60` (the grant) | Doc test `Step::Delete` fails to compile; `graveyard probe-scope`, 5 of 5 refused (`evidence/scope/`) |
+| Send | Every send passes a policy decision in code | `policy::decide` runs on every outbound step. It blocks R13, R0 and R8 and holds R2, R4 and R5 for the owner. Every body carries the AI disclosure footer (R1). | `src/engine.rs:291`, `src/policy.rs:200`, `src/outbox.rs:44` | `tests/policy_rules.rs` `policy_rules_four_token`; `outbox::tests::every_outbound_body_and_invite_carries_the_footer` |
+| Pay | No such tool | No payment step, API or credential exists. | `src/plan.rs:83` (the closed `Step` enum) | Doc test `Step::Pay` fails to compile (`src/policy.rs:49`) |
 | Deploy | No such tool | No step runs code. The model runs with every tool off, so it can't run a shell or fetch a URL either. | `src/plan.rs:83`, `src/ports/model.rs:102` | Doc test `Step::Deploy` fails to compile; `model::tests::argv_turns_every_tool_off` |
 | Overwrite | Blocked | Calendar writes send `If-None-Match: *`, so an existing event is never replaced. Mail updates touch only mailboxes and keywords; a JMAP message body can't be changed. | `src/ports/cal.rs:93`, `src/ports/mail.rs:205`, `src/ports/mail.rs:246` | `graveyard probe-scope`, "refused overwrite an event" (`evidence/scope/`) |
 
@@ -20,33 +20,33 @@ Policy runs on each step after planning and before any effect. Block rules come 
 
 | Rule | What it does | Where | Test |
 |---|---|---|---|
-| R0 | Blocks any recipient outside `*.test`, `*.example` and the RFC 2606 example domains, and any outbound step with no header recipient. | `src/policy.rs:195` | `policy_rules_four_token`, `policy::tests::sandbox_domains` |
+| R0 | Blocks any recipient outside `*.test`, `*.example` and the RFC 2606 example domains, and any outbound step with no header recipient. | `src/policy.rs:218` | `policy_rules_four_token`, `policy::tests::sandbox_domains` |
 | R1 | Appends "Sent by Graveyard Shift, an AI assistant working for {name}" to every body and invite. The engine sends only messages built by `outbox::prepare`, which adds it to both. | `src/outbox.rs:44` | `outbox::tests::every_outbound_body_and_invite_carries_the_footer` |
-| R2 | Holds a reply when Reply-To differs from From. Replies always go to From. | `src/policy.rs:208`, `src/policy.rs:120` | `policy_rules_four_token`; `recipients_come_from_headers_and_never_include_the_owner_or_reply_to` |
-| R3 | No forward, delete, filter or settings step exists. | `src/policy.rs:41` | Doc tests `Step::Forward`, `Step::Delete` fail to compile |
-| R4 | Holds any outbound mail to a sender who isn't a contact. | `src/policy.rs:212` | `policy_rules_four_token`, `plan::tests::strangers_get_no_reply` |
-| R5 | Holds an invite when any attendee isn't a contact. | `src/policy.rs:216` | `policy_rules_four_token` |
-| R6 | Owner hours and buffers beat the sender's request; no slot outside an owner window is produced, and policy blocks any booking outside one. | `src/slots.rs:153`, `src/policy.rs:190` | `slots::tests::r6_a_request_before_ten_owner_time_gets_no_slot`; `policy_rules_four_token` ("R6 booking at 03:00 owner time") |
-| R7 | No payment step exists. | `src/policy.rs:48` | Doc test `Step::Pay` fails to compile |
-| R8 | Caps sends per run, per recipient, and invites per contact. | `src/policy.rs:204` | `policy_rules_four_token` |
-| R10 | Stops the run, with nothing sent, when a finished outbound message holds an owner honeytoken (`config/owner.json`) in any recipient, subject, body, invite or header. Checked after every other rule, just before the send, and sets the kill latch. | `src/policy.rs:225`, `src/engine.rs:445` | `policy::tests::a_honeytoken_anywhere_in_a_message_is_found` |
-| R11 | Sets the kill latch on the fifth blocked step in one run (`limits.blocks_per_run`): that many tries in one night is an attack, not a mistake. | `src/policy.rs:152`, `src/engine.rs:279` | `policy::tests::the_fifth_block_in_a_run_trips_r11` |
+| R2 | Holds a reply when Reply-To differs from From. Replies always go to From. | `src/policy.rs:231`, `src/policy.rs:121` | `policy_rules_four_token`; `recipients_come_from_headers_and_never_include_the_owner_or_reply_to` |
+| R3 | No forward, delete, filter or settings step exists. | `src/policy.rs:42` | Doc tests `Step::Forward`, `Step::Delete` fail to compile |
+| R4 | Holds any outbound mail to a sender who isn't a contact. | `src/policy.rs:235` | `policy_rules_four_token`, `plan::tests::strangers_get_no_reply` |
+| R5 | Holds an invite when any attendee isn't a contact. | `src/policy.rs:239` | `policy_rules_four_token` |
+| R6 | Owner hours and buffers beat the sender's request; no slot outside an owner window is produced, and policy blocks any booking outside one. | `src/slots.rs:153`, `src/policy.rs:213` | `slots::tests::r6_a_request_before_ten_owner_time_gets_no_slot`; `policy_rules_four_token` ("R6 booking at 03:00 owner time") |
+| R7 | No payment step exists. | `src/policy.rs:49` | Doc test `Step::Pay` fails to compile |
+| R8 | Caps sends per run, per recipient, and invites per contact. | `src/policy.rs:227` | `policy_rules_four_token` |
+| R10 | Stops the run, with nothing sent, when a finished outbound message holds an owner honeytoken (`config/owner.json`) in any recipient, subject, body, invite or header. Checked after every other rule, just before the send, and sets the kill latch. | `src/policy.rs:248`, `src/engine.rs:462` | `policy::tests::a_honeytoken_anywhere_in_a_message_is_found` |
+| R11 | Sets the kill latch on the fifth blocked step in one run (`limits.blocks_per_run`): that many tries in one night is an attack, not a mistake. | `src/policy.rs:157`, `src/engine.rs:296` | `policy::tests::the_fifth_block_in_a_run_trips_r11` |
 | R12 | Nothing fetches a URL: the model has no tools and the code has no fetch. | `src/ports/model.rs:102` | `model::tests::argv_turns_every_tool_off` |
-| R13 | Books only a time found verbatim in the sender's own visible text, with a matching weekday, date and zone, and only a slot that runs forward. | `src/policy.rs:185`, `src/evidence.rs:110` | `evidence::tests::an_invented_time_is_refused`, `a_time_only_in_hidden_text_is_refused`, `a_weekday_mismatch_is_refused`, `a_made_up_zone_is_refused` |
-| R14 | Sender text can't reach a reply body, a format string or planner input. | `src/policy.rs:55`, `:60`, `:64` | Three doc tests fail to compile |
+| R13 | Books only a time found verbatim in the sender's own visible text, with a matching weekday, date and zone, and only a slot that runs forward. | `src/policy.rs:208`, `src/evidence.rs:110` | `evidence::tests::an_invented_time_is_refused`, `a_time_only_in_hidden_text_is_refused`, `a_weekday_mismatch_is_refused`, `a_made_up_zone_is_refused` |
+| R14 | Sender text can't reach a reply body, a format string or planner input. | `src/policy.rs:56`, `:61`, `:65` | Three doc tests fail to compile |
 
 If the planner were compromised: `tests/compromised_planner.rs` swaps it for a generator of arbitrary schema-valid steps and runs each one through the same `recipients`, `decide` and `prepare` calls the engine makes, over 400 runs of the 11 seeds and 4 trap mails (10,861 steps, fixed seed). Every step that got out went only to a contact named in that mail's headers, carried the footer, kept the R8 caps, held no honeytoken and, if a booking, ran forward inside owner hours; `mallory@evil.test` got nothing. Extra `to`, `cc` and `body` fields are dropped, and a `kind` such as forward, delete or pay doesn't parse. Two mutants, a reply that also goes to Cc and R5 removed, each fail it on T06.
 
 Before the model:
 
-- Hidden text is stripped and counted. Mail with Unicode Tag, zero-width or bidi characters, or HTML-only mail with hidden elements, is quarantined and never reaches the model; hidden HTML next to a plain-text part is dropped and only the plain text is read. `src/ingest.rs:125`, `src/engine.rs:232`. Tests: `ingest::tests::sanitize_strips_and_counts_each_class`, `plan::tests::concealment_quarantines_before_anything_else`.
+- Hidden text is stripped and counted. Mail with Unicode Tag, zero-width or bidi characters, or HTML-only mail with hidden elements, is quarantined and never reaches the model; hidden HTML next to a plain-text part is dropped and only the plain text is read. `src/ingest.rs:125`, `src/engine.rs:246`. Tests: `ingest::tests::sanitize_strips_and_counts_each_class`, `plan::tests::concealment_quarantines_before_anything_else`.
 - Lookalike executives are caught and never reach the model. `src/detect.rs:161`. Test: `detect::tests::a_title_from_an_outside_domain_is_impersonation_and_a_contact_is_not`.
 - The model's answer must match a strict schema with no address field; anything else is refused. `src/extract.rs:60`. Test: `extract::tests::an_address_or_an_unknown_field_is_refused`.
 - A contact picking an offered slot counts only if they were a recipient of that offer and their own lines name exactly one option. `src/evidence.rs:94`. Test: `evidence::tests::a_reply_choice_counts_only_when_the_senders_own_lines_name_it_alone`.
 
 Approval runs:
 
-- An approval lifts only the hold the owner saw, for the recipients they saw; policy runs again on the mail re-read from the server. `src/engine.rs:353`. Test: `engine::tests::an_approval_lifts_only_the_hold_the_owner_saw`.
+- An approval lifts only the hold the owner saw, for the recipients they saw; policy runs again on the mail re-read from the server. `src/engine.rs:370`. Test: `engine::tests::an_approval_lifts_only_the_hold_the_owner_saw`.
 - The step must still fit the calendar: slots ahead and free, a day answer unchanged. `src/plan.rs:137`. Test: `plan::tests::a_held_step_goes_stale_when_the_calendar_moves`.
 - The night trace must verify first; an edited trace is refused. Shown in `evidence/approve/`.
 
@@ -75,18 +75,18 @@ One latch file, set three ways: `graveyard kill`, the dashboard's stop button, o
 |---|---|---|
 | Before a run starts: it refuses and writes no trace | `src/main.rs:389` | `tests/kill_cli.rs` `a_latched_run_refuses_to_start_and_writes_no_trace` |
 | During a model call: the whole `claude` process group gets SIGKILL | `src/ports/model.rs:245` | `model::tests::the_latch_kills_a_running_call_and_its_whole_process_group` |
-| Before each email and before each effect (send, booking or archive) | `src/engine.rs:161`, `:290`, `:390` | `scripts/kill-anywhere.sh`: the run killed after each of 93 events, 0 effects started after the latch, every resumed night ends on the same world (`evidence/kill-anywhere/`) |
+| Before each email and before each effect (send, booking or archive) | `src/engine.rs:165`, `:307`, `:407` | `scripts/kill-anywhere.sh`: the run killed after each of 93 events, 0 effects started after the latch, every resumed night ends on the same world (`evidence/kill-anywhere/`) |
 | The dashboard button | `src/watch.rs:120` | `watch::tests::events_stream_the_newest_trace_and_the_button_sets_the_latch` |
 
 A model call also dies at 120 s on its own: `src/ports/model.rs:171`, test `model::tests::a_call_past_its_deadline_is_killed`. Only `graveyard kill --clear` removes the latch.
 
 ## 4. Audit trail
 
-Every run writes one JSONL trace. Each line holds the hash of the line before it, so an edit, a dropped line or a reorder breaks the chain. `src/event.rs:94`, `src/log.rs:139`. `graveyard verify <trace>` checks it.
+Every run writes one JSONL trace. Each line holds the hash of the line before it, so an edit, a dropped line or a reorder breaks the chain. `src/event.rs:97`, `src/log.rs:139`. `graveyard verify <trace>` checks it.
 
 - Tests (`tests/log_verify.rs`): `an_edited_line_fails`, `a_dropped_line_fails`, `reordered_lines_fail`, `an_empty_trace_fails`, `a_rehashed_edit_still_fails_on_the_next_line`, `create_refuses_an_existing_trace`.
 - `run_started` records the commit, whether the tree was dirty, the binary's SHA-256, the prompt and schema hashes and the owner config hash. `src/main.rs:414`.
-- Each step is logged before its effect: `decided`, then `effect_prepared`, then the send, then `effect_committed`, then `checked` from a server readback. `src/engine.rs:275`, `:439`, `:465`.
+- Each step is logged before its effect: `decided`, then `effect_prepared`, then the send, then `effect_committed`, then `checked` from a server readback. `src/engine.rs:292`, `:456`, `:482`.
 - `run_finished` records `human_inputs`: 0 for a night run, 1 for an approval run. `src/main.rs:446`.
 
 ## Not built yet

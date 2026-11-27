@@ -85,6 +85,9 @@ pub struct Limits {
     pub events_per_contact: usize,
     /// R11: this many blocked steps in one run sets the kill latch.
     pub blocks_per_run: usize,
+    /// R9: the most one run may spend on live model calls, in US dollars. The G1 night spent
+    /// $0.0069 on 9 calls (`evidence/g1/live.jsonl`), so $0.05 is about 65 such calls.
+    pub usd_per_run: f64,
 }
 
 impl Owner {

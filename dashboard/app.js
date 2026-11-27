@@ -157,11 +157,16 @@ function onEvent(ev) {
       call(ev.seq, "Stopped by the kill switch");
       say("Stopped by the kill switch.", "stopped");
       break;
+    case "budget_reached":
+      call(ev.seq, "Stopped at the budget (R9)");
+      say("Stopped at the budget: " + d.left + " emails wait for the next run.", "stopped");
+      break;
     case "run_finished": {
       s.finished = true;
       const t = d.tally || {};
       s.human = d.human_inputs || 0;
-      say(t.killed ? "Run stopped by the kill switch." : "Run finished: " + (t.read || 0) + " emails read, " + (t.effects || 0) + " changes, " + (t.checks_failed || 0) + " failed checks.", t.killed ? "stopped" : "idle");
+      const stop = t.killed ? "Run stopped by the kill switch." : t.budget_reached ? "Run stopped at the budget (R9)." : null;
+      say(stop || "Run finished: " + (t.read || 0) + " emails read, " + (t.effects || 0) + " changes, " + (t.checks_failed || 0) + " failed checks.", stop ? "stopped" : "idle");
       for (const x of s.mails.values()) x.tr.classList.remove("live");
       break;
     }

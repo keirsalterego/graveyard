@@ -62,7 +62,7 @@ use crate::plan::{self, Facts, Step};
 use crate::policy::{self, Counts, Decision, Rule};
 use crate::ports::cal::{self, Busy, Cal};
 use crate::ports::mail::Jmap;
-use crate::ports::model::ModelPort;
+use crate::ports::model::{Mode, ModelPort};
 
 /// The three adapters a run talks through. Borrowed, so a test can build them once.
 pub struct Ports<'a> {
@@ -114,6 +114,8 @@ pub struct Tally {
     pub errors: u32,
     /// The latch stopped the run, or R10 or R11 set it.
     pub killed: bool,
+    /// R9 stopped the run before the next model call could pass its budget.
+    pub budget_reached: bool,
 }
 
 /// Mailbox ids the run needs, looked up by role once.
@@ -157,10 +159,22 @@ pub fn run(ports: &Ports, s: &Settings, trace: &mut Trace) -> Result<Tally> {
     trace.append(ts(), Phase::Trigger, Kind::CalendarRead, json!({"busy_periods": busy.len()}))?;
     let mut counts = Counts::default();
     let mut tally = Tally::default();
-    for (id, blob) in m.list(&boxes.inbox)? {
+    let inbox = m.list(&boxes.inbox)?;
+    let total = inbox.len();
+    for (i, (id, blob)) in inbox.into_iter().enumerate() {
         if kill::latched(s.latch) {
             trace.append(ts(), Phase::Report, Kind::Killed, json!({"before_email": id}))?;
             tally.killed = true;
+            break;
+        }
+        // R9: no new mail once one more call could reach the budget. The rest stay unhandled in
+        // the inbox, so the next run picks them up; nothing is half done.
+        if counts.over_budget(s.owner) {
+            trace.append(ts(), Phase::Report, Kind::BudgetReached, json!({
+                "before_email": id, "left": total - i, "spent_usd": counts.spent_usd,
+                "largest_call_usd": counts.largest_call_usd, "usd_per_run": s.owner.limits.usd_per_run,
+            }))?;
+            tally.budget_reached = true;
             break;
         }
         tally.read += 1;
@@ -234,6 +248,9 @@ fn one(
     if !concealment && !list_or_auto && impersonation.is_none() {
         let (x, rec, used) = extract::extract(ports.model, s.model, &mail)?;
         tally.model_calls += 1;
+        if used == Mode::Live {
+            counts.spend(rec.cost_usd);
+        }
         trace.append(ts(), Phase::Plan, Kind::ModelCalled, json!({
             "email_id": id, "digest": rec.digest, "mode": used, "cost_usd": rec.cost_usd, "latency_ms": rec.latency_ms,
         }))?;

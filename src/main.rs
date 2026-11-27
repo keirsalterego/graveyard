@@ -454,6 +454,9 @@ fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
     if let Some(e) = error {
         bail!("run stopped: {e}");
     }
+    if tally.budget_reached {
+        bail!("stopped at the R9 budget (${} per run); the rest of the inbox waits for the next run", owner.limits.usd_per_run);
+    }
     if tally.errors > 0 || tally.checks_failed > 0 {
         bail!("{} errors, {} failed checks; see {}", tally.errors, tally.checks_failed, path.display());
     }

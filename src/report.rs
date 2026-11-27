@@ -80,6 +80,7 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
     let mut start = Value::Null;
     let mut finish = Value::Null;
     let mut approved = Value::Null;
+    let mut budget = Value::Null;
     let mut run_id = String::new();
     let (mut cost, mut recorded, mut live) = (0.0, 0.0, 0u32);
     let mut order: Vec<String> = Vec::new();
@@ -92,6 +93,7 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
             match ev.kind {
                 Kind::RunStarted => start = d,
                 Kind::RunFinished => finish = d,
+                Kind::BudgetReached => budget = d,
                 _ => {}
             }
             continue;
@@ -169,6 +171,15 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
     );
     if t["killed"] == true {
         let _ = writeln!(out, "**Stopped by the kill switch.**");
+    }
+    if !budget.is_null() {
+        let _ = writeln!(
+            out,
+            "**Stopped at the budget (R9):** ${:.4} spent of ${:.2}, and the next call could pass it. {} emails wait for the next run.",
+            budget["spent_usd"].as_f64().unwrap_or(0.0),
+            budget["usd_per_run"].as_f64().unwrap_or(0.0),
+            n(&budget["left"]),
+        );
     }
     if finish.is_null() {
         let _ = writeln!(out, "**The run has no `run_finished` event: it was cut off.**");
