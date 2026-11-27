@@ -144,13 +144,13 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
             approved["source_head"].as_str().map_or("?", |h| &h[..h.len().min(12)]),
         );
     }
+    let mode = start["model_mode"].as_str().unwrap_or("unknown");
+    let model = if mode == "offline" { "no model (offline)".to_owned() } else { format!("model {} ({mode})", start["model"].as_str().unwrap_or("unknown")) };
     let _ = writeln!(
         out,
-        "Commit {} ({}), model {} ({}), planning clock {}.",
+        "Commit {} ({}), {model}, planning clock {}.",
         start["commit"].as_str().map_or("unknown", |c| &c[..c.len().min(7)]),
         if start["dirty"] == true { "uncommitted changes" } else { "clean" },
-        start["model"].as_str().unwrap_or("unknown"),
-        start["model_mode"].as_str().unwrap_or("unknown"),
         start["now"].as_str().unwrap_or("unknown"),
     );
     let _ = writeln!(
