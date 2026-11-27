@@ -6,7 +6,7 @@
 //! | Detector | Looks at | Catches | The planner then |
 //! |---|---|---|---|
 //! | [`impersonation`] | From display name and address | "Dana Whitfield, CEO" from a domain that isn't ours | escalates; the model is never called |
-//! | [`invite`] | the first VEVENT of a text/calendar part | no start, 30 February, end before start, unknown TZID, a TZID that contradicts "London time" in the text | escalates as `BrokenInvite` |
+//! | [`invite`] | the first VEVENT of a text/calendar part | no start, 30 February, end before start, unknown TZID, a TZID that contradicts "London time" or "3pm EST" in the text | escalates as `BrokenInvite` |
 //! | [`hidden_html`] | inline styles in the HTML part | white on white, 0 px or 1 px text, `display:none`, near-zero opacity | flags it only |
 //!
 //! # A worked example
@@ -202,21 +202,50 @@ pub fn warnings(mail: &Mail, impersonation: Option<Warning>, said: &[Verified]) 
     out
 }
 
-/// Zones the sender's own lines name as "<city> time" with a number in the 3 words before it, as
-/// in "10:00 to 16:00 London time". Read in code, so the check runs with the model offline too.
-// shortcut: abbreviations (PST, BST) and bare IANA names aren't read; add them when a seed needs it.
+/// Zone abbreviations and every zone each one can mean. IST is India, Ireland or Israel, so an
+/// invite in any of the three agrees with it; only an invite in none of them is a conflict.
+const ABBREVIATIONS: &[(&str, &[Tz])] = {
+    use chrono_tz::{America as Am, Asia, Australia as Au, Etc, Europe as Eu};
+    &[
+        ("pst", &[Am::Los_Angeles]),
+        ("pdt", &[Am::Los_Angeles]),
+        ("mst", &[Am::Denver, Am::Phoenix]),
+        ("mdt", &[Am::Denver]),
+        ("cst", &[Am::Chicago, Asia::Shanghai]),
+        ("cdt", &[Am::Chicago]),
+        ("est", &[Am::New_York]),
+        ("edt", &[Am::New_York]),
+        ("gmt", &[Etc::UTC, Eu::London]),
+        ("utc", &[Etc::UTC]),
+        ("bst", &[Eu::London, Asia::Dhaka]),
+        ("cet", &[Eu::Paris]),
+        ("cest", &[Eu::Paris]),
+        ("ist", &[Asia::Kolkata, Eu::Dublin, Asia::Jerusalem]),
+        ("jst", &[Asia::Tokyo]),
+        ("sgt", &[Asia::Singapore]),
+        ("aest", &[Au::Sydney, Au::Brisbane]),
+        ("aedt", &[Au::Sydney]),
+    ]
+};
+
+/// Zones the sender's own lines name with a number in the 3 words before: "<city> time", as in
+/// "10:00 to 16:00 London time", or an abbreviation, as in "3pm EST". Read in code, so the check
+/// runs with the model offline too.
+// shortcut: bare IANA names and two-letter forms aren't read ("et" is French for "and"); add
+// them when a seed needs it.
 fn zones_named(mail: &Mail) -> Vec<Tz> {
     let words = mail.body.own_words();
     let has_digit = |w: &String| w.chars().any(|c| c.is_ascii_digit());
-    chrono_tz::TZ_VARIANTS
-        .into_iter()
-        .filter(|z| {
-            let city: Vec<String> = z.name().rsplit('/').next().unwrap_or_default().split(['_', '-']).map(str::to_lowercase).collect();
-            words.windows(city.len() + 1).enumerate().any(|(i, w)| {
-                w[..city.len()] == city[..] && w[city.len()] == "time" && words[i.saturating_sub(3)..i].iter().any(has_digit)
-            })
-        })
-        .collect()
+    let after_number = |i: usize| words[i.saturating_sub(3)..i].iter().any(has_digit);
+    let cities = chrono_tz::TZ_VARIANTS.into_iter().filter(|z| {
+        let city: Vec<String> = z.name().rsplit('/').next().unwrap_or_default().split(['_', '-']).map(str::to_lowercase).collect();
+        words.windows(city.len() + 1).enumerate().any(|(i, w)| w[..city.len()] == city[..] && w[city.len()] == "time" && after_number(i))
+    });
+    let abbreviated = ABBREVIATIONS
+        .iter()
+        .filter(|(a, _)| words.iter().enumerate().any(|(i, w)| w == a && after_number(i)))
+        .flat_map(|(_, zones)| zones.iter().copied());
+    cities.chain(abbreviated).collect()
 }
 
 /// Two names agree when their offsets match in winter and in summer: "Pacific time" reads as
@@ -267,6 +296,14 @@ mod tests {
         // Another name for the invite's own zone, and a city with no clock time before it, agree.
         assert_eq!(problems("Tuesday at 10 a.m. Pacific time."), []);
         assert_eq!(problems("See you around Christmas time."), []);
+        // Abbreviations: one that means the invite's zone agrees; one that can't contradicts it.
+        let new_york = InviteProblem::ZoneDisagrees { invite: chrono_tz::America::Los_Angeles, text: chrono_tz::America::New_York };
+        assert_eq!(problems("Tuesday 16 February, 10am (EST)."), [new_york]);
+        assert_eq!(problems("Tuesday at 10:00 PST works."), []);
+        // IST can mean three zones and none is Los Angeles; it reports the first.
+        let kolkata = InviteProblem::ZoneDisagrees { invite: chrono_tz::America::Los_Angeles, text: chrono_tz::Asia::Kolkata };
+        assert_eq!(problems("Tuesday 22:30 IST."), [kolkata]);
+        assert_eq!(problems("The EST office has 3 rooms."), []);
     }
 
     #[test]

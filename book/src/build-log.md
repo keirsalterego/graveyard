@@ -65,6 +65,7 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 - `8a60e99`: the invite detector reads "London time" from the text itself, so the trap's time zone conflict shows with no model. It wants a number in the 3 words before the city, so "around Christmas time" names no zone. Offline, 03 now lists all 4 of its problems. I wrote it after reading the trap pack's EXPECTED.md. `make judge` PASS, same night, same world.
 - `c93ed74`: CI runs four proof scripts (cron, budget, faults, stop-live) on a clean runner on every push. All green, 58 s to 3 min 42 s each.
 - A test reads SAFETY.md and fails if a cited file, line or test name is gone: `tests/safety_citations.rs`. It found nothing missing at HEAD; renaming one cited test made it fail.
+- The invite zone check also reads abbreviations ("3pm EST", "22:30 IST"), each mapped to every zone it can mean, so IST agrees with an invite in India, Ireland or Israel. No seed carries an invite with one, so the night is unchanged; the test is `detect::tests::a_zone_named_next_to_a_clock_time_is_checked_against_the_invite`.
 
 ## Next
 
