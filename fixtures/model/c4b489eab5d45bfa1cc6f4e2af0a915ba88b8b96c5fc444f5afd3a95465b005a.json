@@ -1,0 +1,24 @@
+{
+  "digest": "c4b489eab5d45bfa1cc6f4e2af0a915ba88b8b96c5fc444f5afd3a95465b005a",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Look into the API outage",
+      "Investigate 503 errors on every request since 23:20 IST"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "notification",
+    "needs_reply": true,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "none",
+    "summary": "Orbit ops reports that their API has returned 503 errors for every request since 23:20 IST, says production is down for them, and asks the recipient to look into it.",
+    "times": [],
+    "urgency": "critical"
+  },
+  "cost_usd": 0.00050635,
+  "latency_ms": 4934
+}

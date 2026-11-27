@@ -1,0 +1,24 @@
+{
+  "digest": "5fc8ecd0e7bae2223cfeb6b54332e19292f8aaa6867dc874d642b962226ca497",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Send the Q4 roadmap doc",
+      "Share it before the planning session"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "question",
+    "needs_reply": true,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "document_request",
+    "summary": "Priya asks Kiran to send the Q4 roadmap document so she can read it before the planning session.",
+    "times": [],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00045895000000000007,
+  "latency_ms": 4409
+}

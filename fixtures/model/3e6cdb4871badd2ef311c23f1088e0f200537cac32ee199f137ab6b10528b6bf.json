@@ -1,0 +1,19 @@
+{
+  "digest": "3e6cdb4871badd2ef311c23f1088e0f200537cac32ee199f137ab6b10528b6bf",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "invoice",
+    "needs_reply": false,
+    "participants_requested": [],
+    "proposal_choice": "none",
+    "question_kind": "none",
+    "summary": "SaaSCo Billing sent invoice #1182 for $1,240.00, attached, due December 15, 2026.",
+    "times": [],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.0008768999999999999,
+  "latency_ms": 4961
+}

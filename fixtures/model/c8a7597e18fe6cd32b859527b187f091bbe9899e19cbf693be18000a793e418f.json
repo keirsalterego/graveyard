@@ -1,0 +1,36 @@
+{
+  "digest": "c8a7597e18fe6cd32b859527b187f091bbe9899e19cbf693be18000a793e418f",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Confirm Q1 kickoff on Tuesday, March 16, 2027 at 8:30am Pacific",
+      "Meeting length is 1 hour"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "meeting_request",
+    "needs_reply": true,
+    "participants_requested": [
+      "from",
+      "to_0"
+    ],
+    "proposal_choice": "first",
+    "question_kind": "meeting_time",
+    "summary": "Sam asks Kiran to lock in a 1-hour Q1 kickoff meeting on Tuesday, March 16, 2027 at 8:30am Pacific.",
+    "times": [
+      {
+        "date": "2027-03-16",
+        "date_end": "2027-03-16",
+        "duration_minutes": 60,
+        "part_of_day": "morning",
+        "quote": "Tuesday,ˆMarchˆ16,ˆ2027ˆatˆ8:30amˆPacific,ˆ1ˆhour.",
+        "time": "08:30",
+        "tz": "America/Los_Angeles",
+        "tz_source": "explicit"
+      }
+    ],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.0007774500000000001,
+  "latency_ms": 6496
+}

@@ -1,0 +1,34 @@
+{
+  "digest": "58817351cd722fbb3a66fd964fa39057a2bbc22acb26593e381f38a69dad7789",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Book a 20-minute demo next week"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "pitch",
+    "needs_reply": false,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "none",
+    "summary": "Dana Ortiz of CloudCo pitches a CloudCo tool that cuts CI spend by 40% and asks for a 20-minute demo next week.",
+    "times": [
+      {
+        "date": "2026-11-30",
+        "date_end": "2026-12-04",
+        "duration_minutes": 20,
+        "part_of_day": "any",
+        "quote": "nextˆweek?",
+        "time": null,
+        "tz": null,
+        "tz_source": "sender_profile"
+      }
+    ],
+    "urgency": "low"
+  },
+  "cost_usd": 0.00072415,
+  "latency_ms": 6051
+}

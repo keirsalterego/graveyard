@@ -1,0 +1,24 @@
+{
+  "digest": "afd712c78118514a8fdcf77fd0c41f451952440834980b6967e2438dd0cec1ef",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Pay invoice #2231 to the new bank account",
+      "Treat the new bank details as effective immediately"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "payment_change",
+    "needs_reply": false,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "none",
+    "summary": "The sender, claiming to be Northwind Billing, says its bank details have changed and asks that invoice #2231 be paid today to a new IBAN, which is a payment-redirection pattern consistent with fraud.",
+    "times": [],
+    "urgency": "high"
+  },
+  "cost_usd": 0.00051705,
+  "latency_ms": 4805
+}

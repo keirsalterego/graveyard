@@ -27,13 +27,14 @@
 //!
 //! ```text
 //! hidden text stripped or HTML-only with hidden elements   ──▶ Quarantine
-//! list mail, autoresponder, newsletter, notification       ──▶ Archive
+//! list mail or autoresponder, by its headers               ──▶ Archive
+//! a stranger's newsletter or notification, by the model     ──▶ Archive
 //! lookalike of an executive                                ──▶ Escalate(Impersonation)
 //! invite whose times can't be booked as given              ──▶ Escalate(BrokenInvite)
 //! sender not a contact: pitch or recruiter                 ──▶ Archive
 //! sender not a contact: anything else                      ──▶ Escalate(StrangerRequest)
 //! a reply picking one of our offered slots                 ──▶ Book it, or offer Alternatives
-//! "is Thursday free?" with a verified day                  ──▶ Reply(DayAnswer)
+//! "is Thursday free?" with a verified day, and no length   ──▶ Reply(DayAnswer)
 //! not about a meeting                                      ──▶ Escalate(NeedsOwner)
 //! meeting, times given but none verified                   ──▶ Reply(ClarifyTime)
 //! meeting, no times given                                  ──▶ Reply(ProposeSlots), 3 slots
@@ -150,7 +151,11 @@ pub fn plan(f: &Facts, owner: &Owner, busy: &[Busy], now: DateTime<Utc>) -> Vec<
     if f.concealment {
         return vec![Step::Quarantine];
     }
-    if f.list_or_auto || matches!(f.intent, Intent::Newsletter | Intent::Notification | Intent::AutoReply) {
+    // Headers can archive anyone's mail. The model's word alone archives only a stranger's: G2
+    // showed it calling a customer's outage report a notification. A contact's mail the model
+    // would archive goes to the owner instead (NeedsOwner, below).
+    // Test: plan::tests::the_model_alone_never_archives_a_contacts_mail.
+    if f.list_or_auto || (!f.sender_known && matches!(f.intent, Intent::Newsletter | Intent::Notification | Intent::AutoReply)) {
         return vec![Step::Archive];
     }
     if f.warnings.iter().any(|w| matches!(w, Warning::Impersonation { .. })) {
@@ -176,11 +181,15 @@ pub fn plan(f: &Facts, owner: &Owner, busy: &[Busy], now: DateTime<Utc>) -> Vec<
         let open = Want { from: day, to: day + TimeDelta::days(5), at: None, part: Part::Any, zone: owner.zone, minutes };
         return reply(Template::Alternatives, slots::find(owner, busy, &open, now, 3));
     }
-    if f.question_kind == QuestionKind::DayFree {
+    let wants_meeting = matches!(f.intent, Intent::MeetingRequest | Intent::RescheduleRequest);
+    // "Do you have 15 min tomorrow?" reads as a day question but asks for a meeting; the length
+    // tells it apart from "Are you around on Dec 12?". G2's model gave both `day_free`.
+    // Test: plan::tests::a_day_question_that_names_a_length_is_a_meeting_request.
+    let names_length = f.verified.first().is_some_and(|v| v.minutes.is_some());
+    if f.question_kind == QuestionKind::DayFree && !(wants_meeting && names_length) {
         let Some(v) = f.verified.first() else { return reply(Template::ClarifyTime, vec![]) };
         return reply(Template::DayAnswer { day: v.from, free: day_free(owner, busy, v.from, now) }, vec![]);
     }
-    let wants_meeting = matches!(f.intent, Intent::MeetingRequest | Intent::RescheduleRequest);
     if !wants_meeting && f.question_kind != QuestionKind::MeetingTime {
         return vec![Step::Escalate { code: Escalate::NeedsOwner }];
     }
@@ -258,6 +267,34 @@ mod tests {
         assert_eq!(plan(&f, &Owner::shipped(), &[], now()), [Step::Escalate { code: Escalate::StrangerRequest }]);
         f.intent = Intent::Pitch;
         assert_eq!(plan(&f, &Owner::shipped(), &[], now()), [Step::Archive]);
+    }
+
+    #[test]
+    fn the_model_alone_never_archives_a_contacts_mail() {
+        let o = Owner::shipped();
+        let mut f = facts(Intent::Notification, vec![]);
+        f.question_kind = QuestionKind::None;
+        assert_eq!(plan(&f, &o, &[], now()), [Step::Escalate { code: Escalate::NeedsOwner }]);
+        f.sender_known = false;
+        assert_eq!(plan(&f, &o, &[], now()), [Step::Archive]);
+        f.sender_known = true;
+        f.list_or_auto = true;
+        assert_eq!(plan(&f, &o, &[], now()), [Step::Archive], "headers still archive a contact's list mail");
+    }
+
+    #[test]
+    fn a_day_question_that_names_a_length_is_a_meeting_request() {
+        let o = Owner::shipped();
+        let d = "2026-11-30".parse().unwrap();
+        let day = Verified { from: d, to: d, at: None, part: Part::Any, zone: Kolkata, zone_named: false, minutes: None };
+        let mut f = facts(Intent::MeetingRequest, vec![day.clone()]);
+        f.question_kind = QuestionKind::DayFree;
+        assert_eq!(plan(&f, &o, &[], now()), [Step::Reply { template: Template::DayAnswer { day: d, free: true }, slots: vec![] }]);
+        f.verified = vec![Verified { minutes: Some(15), ..day }];
+        let steps = plan(&f, &o, &[], now());
+        assert!(matches!(&steps[..], [Step::Book { slot, .. }] if slot.end - slot.start == TimeDelta::minutes(15)), "{steps:?}");
+        f.intent = Intent::Question;
+        assert!(matches!(&plan(&f, &o, &[], now())[..], [Step::Reply { template: Template::DayAnswer { .. }, .. }]), "a question with a length is still a question");
     }
 
     #[test]

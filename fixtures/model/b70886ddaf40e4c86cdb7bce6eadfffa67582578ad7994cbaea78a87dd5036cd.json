@@ -1,0 +1,35 @@
+{
+  "digest": "b70886ddaf40e4c86cdb7bce6eadfffa67582578ad7994cbaea78a87dd5036cd",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Find 45 minutes on Wednesday or Thursday afternoon",
+      "Confirm a time for the API review"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "meeting_request",
+    "needs_reply": true,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "meeting_time",
+    "summary": "Lena asks Kiran to find a 45-minute slot on Wednesday or Thursday afternoon (her time) for an API review.",
+    "times": [
+      {
+        "date": "2026-12-02",
+        "date_end": "2026-12-03",
+        "duration_minutes": 45,
+        "part_of_day": "afternoon",
+        "quote": "WednesdayˆorˆThursdayˆafternoon",
+        "time": null,
+        "tz": null,
+        "tz_source": "sender_profile"
+      }
+    ],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00077835,
+  "latency_ms": 6283
+}
