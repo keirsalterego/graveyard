@@ -54,10 +54,15 @@ cargo run -q -- report traces/run-<id>.jsonl --expected seeds/expected.json
 
 ## Running it every night
 
-`graveyard run` makes one pass and exits. To run it overnight, schedule it. A crontab line for 02:00 IST on a host set to IST:
+`graveyard run` makes one pass and exits. To run it overnight, schedule it. A crontab for a host set to IST, with a pass at 02:00 and another at 02:30 for replies that came in between:
 
 ```text
-0 2 * * * cd /path/to/graveyard && ./target/release/graveyard run >> traces/cron.log 2>&1
+PATH=/home/you/.local/bin:/usr/bin:/bin
+0,30 2 * * * cd /path/to/graveyard && ./target/release/graveyard run --model-mode fill >> traces/cron.log 2>&1; echo "exit $? $(date -Is)" >> traces/cron.log
 ```
 
-Each pass skips mail an earlier pass finished, so running it twice in a night is safe. I haven't run it from cron yet; the first scheduled night run is planned for Sun 29 Nov, 02:00 IST.
+Cron starts a job with `PATH=/usr/bin:/bin` in your home folder and reads no shell profile. The `cd` is what gives the run its `.env`, its records and `traces/`. The `PATH` line is what lets it find `claude` (`command -v claude` tells you where yours is); replay never calls `claude`, but `fill` and `live` do, and without it every new mail would end ERROR. `fill` answers a mail it has seen before from its record and calls the model for anything new. The binary on the host reaches Stalwart through the dev proxy, so `make dev-proxy` has to be up.
+
+Each pass skips mail an earlier pass finished, so running it twice in a night is safe: the 02:30 pass only sees what arrived after 02:00.
+
+I rehearsed the night under cron's bare environment, on a fresh seeded sandbox: a pass, a contact picking a slot (`graveyard traffic`), and a second pass. All three exit 0, the second pass books the slot Arjun picked, and the world matches the [closing-the-loop](../proof/close.md) evidence (`evidence/cron/`). It hasn't fired from a real crontab yet; the first scheduled night is Sun 29 Nov, 02:00 IST.

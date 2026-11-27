@@ -46,6 +46,9 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 - `37f33b8`: the night killed after each of its 93 events and resumed. The first sweep failed 3 of 93: an archive had no latch check. Fixed, then 93 of 93 ([Kill anywhere](proof/kill.md)).
 - Policy blocks a booking that runs backwards (R13) or sits outside owner hours (R6), whoever planned it. The random planner found the first; the second was the same hole one step over.
 - Five faults under the night: a failed, garbled and hung model call, a missing record, and the mail server gone mid-run. Each run after a fault ends on the same world as a clean night ([When things go wrong](proof/faults.md)).
+- `6d8e98c`: CI on every push runs the tests, `make judge` on a clean GitHub runner, and gitleaks over the whole history. The first run passed all three; `make judge` took 1 min 2 s.
+- `fa6db62`: R9, the dollar cap per night, moved from "cut" to code. A stand-in `claude` at $0.012 a call stopped the night at $0.048 of $0.05; the next run finished the other 7 mails on the clean night's world.
+- The crontab in this handbook couldn't find `claude`. Fixed it, and rehearsed the night's jobs under cron's bare environment ([Live mode](using/live.md)).
 
 ## Next
 
