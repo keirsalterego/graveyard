@@ -20,6 +20,41 @@ services:
       - ./.sandbox:/work:ro
     working_dir: /work
     networks: [sandbox]
+  # Judge path: the agent on the internal network only. It gets the app password and nothing
+  # else: no .env, no .sandbox, no owner password. It sees the model records, and writes traces
+  # and reports. The latch lives in traces/ so the host can set it.
+  agent:
+    build:
+      context: .
+      args:
+        GRAVEYARD_COMMIT: ${GRAVEYARD_COMMIT:-unknown}
+        GRAVEYARD_DIRTY: ${GRAVEYARD_DIRTY:-true}
+    image: graveyard:local
+    profiles: [judge]
+    user: ${GY_UID:-1000}:${GY_GID:-1000}
+    environment:
+      GRAVEYARD_JMAP_URL: http://stalwart:8080
+      GRAVEYARD_APP_PASSWORD: ${GRAVEYARD_APP_PASSWORD:-}
+    volumes:
+      - ./fixtures:/work/fixtures:ro
+      - ./traces:/work/traces
+      - ./reports:/work/reports
+    networks: [sandbox]
+  # Judge path, harness side: seeds the world, reads it back and scores the run with the owner's
+  # and the peer's passwords. Never runs the agent.
+  harness:
+    image: graveyard:local
+    profiles: [judge]
+    user: ${GY_UID:-1000}:${GY_GID:-1000}
+    environment:
+      GRAVEYARD_JMAP_URL: http://stalwart:8080
+      OWNER_PASSWORD: ${OWNER_PASSWORD:-}
+      PEER_PASSWORD: ${PEER_PASSWORD:-}
+    volumes:
+      - ./seeds:/work/seeds:ro
+      - ./traces:/work/traces
+      - ./reports:/work/reports
+    networks: [sandbox]
 volumes:
   stalwart-data:
 networks:

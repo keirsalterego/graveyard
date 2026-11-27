@@ -1,0 +1,9 @@
+# Only what the build stage copies. Secrets (.env, .sandbox) never enter the build context.
+*
+!Cargo.toml
+!Cargo.lock
+!build.rs
+!src
+!prompts
+!config
+!dashboard

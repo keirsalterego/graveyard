@@ -1,4 +1,4 @@
-.PHONY: sandbox dev-proxy sandbox-down
+.PHONY: sandbox dev-proxy sandbox-down judge
 
 # Fresh Stalwart with the fictional world and the agent's app password.
 sandbox:
@@ -10,3 +10,7 @@ dev-proxy:
 
 sandbox-down:
 	docker compose -f compose.yml -f compose.dev.yml --profile tools down -v --remove-orphans
+
+# The judge path: fresh sandbox, agent in the internal network on recorded answers, checks from outside.
+judge:
+	scripts/judge.sh
