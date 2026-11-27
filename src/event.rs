@@ -27,9 +27,18 @@ pub enum Phase {
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     RunStarted,
+    CalendarRead,
     MailRead,
     ModelCalled,
     Extracted,
+    Verified,
+    Planned,
+    Decided,
+    EffectPrepared,
+    EffectCommitted,
+    Checked,
+    Outcome,
+    Killed,
     RunFinished,
 }
 

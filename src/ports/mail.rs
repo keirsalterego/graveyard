@@ -118,6 +118,80 @@ impl Jmap {
             .collect())
     }
 
+    /// Id of the identity that sends as `email`.
+    pub fn identity_id(&self, email: &str) -> Result<String, MailError> {
+        let r = self.call(json!([["Identity/get", {"accountId": self.account}, "i"]]))?;
+        let list = r[0]["list"].as_array().cloned().unwrap_or_default();
+        list.iter()
+            .find(|i| i["email"].as_str().is_some_and(|e| e.eq_ignore_ascii_case(email)))
+            .and_then(|i| i["id"].as_str().map(str::to_owned))
+            .ok_or_else(|| MailError::Jmap(format!("no identity for {email}")))
+    }
+
+    /// Create the mailbox with this role if there is none. Needs the owner's password: the
+    /// agent's app password cannot create mailboxes. Harness only.
+    pub fn ensure_mailbox(&self, role: &str, name: &str) -> Result<String, MailError> {
+        if let Ok(id) = self.mailbox_id(role) {
+            return Ok(id);
+        }
+        let r = self.call(json!([["Mailbox/set", {"accountId": self.account,
+            "create": {"m": {"name": name, "role": role, "parentId": null}}}, "m"]]))?;
+        r[0]["created"]["m"]["id"]
+            .as_str()
+            .map(str::to_owned)
+            .ok_or_else(|| MailError::Jmap(format!("mailbox create refused: {}", r[0]["notCreated"])))
+    }
+
+    /// Message-IDs (without brackets) of every message in `mailbox`. CHECK reads Sent this way:
+    /// a `header` filter on Message-ID returns nothing on Stalwart 1.0.2 (runbook point 5).
+    pub fn message_ids(&self, mailbox: &str) -> Result<Vec<String>, MailError> {
+        let r = self.call(json!([
+            ["Email/query", {"accountId": self.account, "filter": {"inMailbox": mailbox}}, "q"],
+            ["Email/get", {"accountId": self.account, "properties": ["messageId"],
+                "#ids": {"resultOf": "q", "name": "Email/query", "path": "/ids"}}, "g"]
+        ]))?;
+        let list = r[1]["list"].as_array().cloned().unwrap_or_default();
+        Ok(list.iter().filter_map(|e| e["messageId"][0].as_str().map(str::to_owned)).collect())
+    }
+
+    /// Mailbox ids that hold `email`.
+    pub fn mailboxes_of(&self, email: &str) -> Result<Vec<String>, MailError> {
+        let r = self.call(json!([["Email/get", {"accountId": self.account, "ids": [email], "properties": ["mailboxIds"]}, "g"]]))?;
+        Ok(r[0]["list"][0]["mailboxIds"].as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default())
+    }
+
+    /// Move `email` from `from` to `to`. The only mailbox change the agent makes; callers pass
+    /// mailbox ids looked up by role, so it cannot reach Trash.
+    pub fn refile(&self, email: &str, from: &str, to: &str) -> Result<(), MailError> {
+        let r = self.call(json!([["Email/set", {"accountId": self.account,
+            "update": {email: {format!("mailboxIds/{from}"): null, format!("mailboxIds/{to}"): true}}}, "u"]]))?;
+        if r[0]["updated"].get(email).is_none() {
+            return Err(MailError::Jmap(format!("refile refused: {}", r[0]["notUpdated"])));
+        }
+        Ok(())
+    }
+
+    /// Create `email` as a draft and submit it in one request. On success the server moves it
+    /// from Drafts to Sent and clears `$draft`, so the Sent copy is the commit record.
+    pub fn submit(&self, email: Value, identity: &str, from: &str, to: &[String], drafts: &str, sent: &str) -> Result<(), MailError> {
+        let rcpt: Vec<Value> = to.iter().map(|a| json!({"email": a})).collect();
+        let r = self.call(json!([
+            ["Email/set", {"accountId": self.account, "create": {"e": email}}, "c"],
+            ["EmailSubmission/set", {"accountId": self.account,
+                "create": {"s": {"identityId": identity, "emailId": "#e",
+                    "envelope": {"mailFrom": {"email": from}, "rcptTo": rcpt}}},
+                "onSuccessUpdateEmail": {"#s": {format!("mailboxIds/{drafts}"): null,
+                    format!("mailboxIds/{sent}"): true, "keywords/$draft": null}}}, "s"]
+        ]))?;
+        if r[0]["created"]["e"].is_null() {
+            return Err(MailError::Jmap(format!("draft refused: {}", r[0]["notCreated"])));
+        }
+        if r[1]["created"]["s"].is_null() {
+            return Err(MailError::Jmap(format!("submission refused: {}", r[1]["notCreated"])));
+        }
+        Ok(())
+    }
+
     /// Raw bytes of a blob, as the server stored them.
     pub fn download(&self, blob: &str) -> Result<Vec<u8>, MailError> {
         let url = self

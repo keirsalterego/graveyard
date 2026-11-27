@@ -1,0 +1,36 @@
+{
+  "digest": "d6b41a530f8121b7f52b4c294e634162a24963a962d141a3357a2089acfdf1bd",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Find 45 minutes Wednesday or Thursday afternoon",
+      "Confirm a slot for the API review"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "meeting_request",
+    "needs_reply": true,
+    "participants_requested": [
+      "from",
+      "to_0"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "meeting_time",
+    "summary": "Lena asks whether a 45-minute slot on Wednesday (Dec 2) or Thursday (Dec 3) afternoon, in her time zone, can be found for the API review.",
+    "times": [
+      {
+        "date": "2026-12-02",
+        "date_end": "2026-12-03",
+        "duration_minutes": 45,
+        "part_of_day": "afternoon",
+        "quote": "WednesdayˆorˆThursdayˆafternoonˆ(myˆtime)",
+        "time": null,
+        "tz": null,
+        "tz_source": "sender_profile"
+      }
+    ],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00077264,
+  "latency_ms": 6317
+}

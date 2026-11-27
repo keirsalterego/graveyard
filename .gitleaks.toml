@@ -1,0 +1,14 @@
+# Default rules, plus one narrow exception.
+[extend]
+useDefault = true
+
+# Frozen G1 evidence traces carry a 32-hex idempotency key (a SHA-256 prefix of the source
+# Message-ID and the step) in a field named "key", which the generic-api-key rule reads as a
+# secret. The field is "effect_id" from this commit on. Only that exact shape, only in
+# evidence/*.jsonl, is allowed.
+[[allowlists]]
+description = "idempotency keys in frozen evidence traces"
+targetRules = ["generic-api-key"]
+paths = ['''^evidence/.*\.jsonl$''']
+regexTarget = "match"
+regexes = ['''"key":"[0-9a-f]{32}"''']

@@ -70,6 +70,31 @@ impl Cal {
         }
     }
 
+    /// Every VEVENT in the calendar as unfolded text (RFC 4791 calendar-query). Harness side:
+    /// the agent reads only free/busy, never titles.
+    pub fn events(&self) -> Result<Vec<String>, CalError> {
+        let body = r#"<?xml version="1.0" encoding="utf-8"?><C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><C:calendar-data/></D:prop><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT"/></C:comp-filter></C:filter></C:calendar-query>"#;
+        let req = ureq::http::Request::builder()
+            .method("REPORT")
+            .uri(&self.home)
+            .header("Authorization", &self.auth)
+            .header("Depth", "1")
+            .header("Content-Type", "application/xml; charset=utf-8")
+            .body(body.to_owned())
+            .expect("a well-formed request");
+        let mut resp = self.agent.run(req)?;
+        let status = resp.status().as_u16();
+        if !(200..=299).contains(&status) {
+            return Err(CalError::Status { method: "REPORT", url: self.home.clone(), status });
+        }
+        let xml = resp.body_mut().read_to_string()?.replace("&#13;", "").replace('\r', "").replace("\n ", "");
+        Ok(xml
+            .split("BEGIN:VEVENT")
+            .skip(1)
+            .filter_map(|b| b.split_once("END:VEVENT").map(|(ev, _)| ev.trim().to_owned()))
+            .collect())
+    }
+
     /// Busy periods between `from` and `to` (RFC 4791 free-busy-query). Titles never leave the
     /// server this way, so attacker text in an event title can't reach the planner.
     pub fn busy(&self, from: DateTime<Utc>, to: DateTime<Utc>) -> Result<Vec<Busy>, CalError> {
@@ -93,6 +118,18 @@ impl Cal {
             status => Err(CalError::Status { method: "REPORT", url: self.home.clone(), status }),
         }
     }
+}
+
+/// Attendee addresses of a stored event, lowercased, after RFC 5545 unfolding.
+pub fn attendees(ics: &str) -> Vec<String> {
+    let unfolded = ics.replace("\r\n ", "").replace("\n ", "");
+    let mut out: Vec<String> = unfolded
+        .lines()
+        .filter(|l| l.starts_with("ATTENDEE"))
+        .filter_map(|l| l.to_ascii_lowercase().split_once("mailto:").map(|(_, a)| a.trim().to_owned()))
+        .collect();
+    out.sort();
+    out
 }
 
 /// Busy periods from a VFREEBUSY body. `FBTYPE=FREE` is skipped; both `start/end` and
@@ -219,6 +256,12 @@ mod tests {
         assert_eq!(b.len(), 3);
         assert_eq!(b[1].1.to_rfc3339(), "2026-12-04T11:00:00+00:00");
         assert_eq!(b[2].1.to_rfc3339(), "2026-12-12T18:30:00+00:00");
+    }
+
+    #[test]
+    fn attendees_survive_line_folding() {
+        let ics = "BEGIN:VEVENT\r\nATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:sam@no\r\n rthwind.test\r\nATTENDEE:MAILTO:Lena@Northwind.test\r\nEND:VEVENT\r\n";
+        assert_eq!(attendees(ics), ["lena@northwind.test", "sam@northwind.test"]);
     }
 
     #[test]

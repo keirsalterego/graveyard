@@ -6,15 +6,16 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use chrono::{SecondsFormat, Utc};
+use chrono::{DateTime, SecondsFormat, Utc};
 use clap::{Parser, Subcommand};
 use serde_json::json;
 
+use graveyard::config::{OWNER_JSON, Owner};
 use graveyard::event::{Kind, Phase, sha256_hex};
-use graveyard::extract;
-use graveyard::ingest;
 use graveyard::log::{Trace, verify};
+use graveyard::ports::cal::Cal;
 use graveyard::ports::mail::Jmap;
+use graveyard::{engine, extract, kill};
 use graveyard::ports::model::{Mode, ModelPort};
 
 const OWNER: &str = "owner@halcyon.test";
@@ -31,7 +32,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Import .eml files into the owner's inbox. Harness side: uses OWNER_PASSWORD.
+    /// Import .eml files into the owner's inbox and PUT .ics files into the owner's calendar.
+    /// Also makes sure an Archive mailbox exists. Harness side: uses OWNER_PASSWORD.
     Seed { files: Vec<PathBuf> },
     /// One pass over the inbox: read, extract, trace. Uses GRAVEYARD_APP_PASSWORD.
     Run {
@@ -43,6 +45,36 @@ enum Cmd {
         traces: PathBuf,
         #[arg(long, default_value = "claude-haiku-5-5")]
         model: String,
+        /// The run's planning clock, RFC 3339. The demo pins Mon Nov 30 02:00 IST.
+        #[arg(long)]
+        now: Option<DateTime<Utc>>,
+        /// Kill switch latch file. The run will not start while it exists.
+        #[arg(long, default_value = kill::LATCH)]
+        latch: PathBuf,
+    },
+    /// Kill switch L1: set the latch so a run stops before its next email or effect.
+    Kill {
+        /// Remove the latch instead.
+        #[arg(long)]
+        clear: bool,
+        #[arg(long, default_value = kill::LATCH)]
+        latch: PathBuf,
+    },
+    /// Score a trace against the expected outcomes. Exit 1 below `--min`.
+    Score {
+        trace: PathBuf,
+        #[arg(long, default_value = "seeds/expected.json")]
+        expected: PathBuf,
+        /// Lowest passing count; default is every expected email.
+        #[arg(long)]
+        min: Option<usize>,
+    },
+    /// Snapshot the sandbox world (Sent, calendar, mailbox counts, attacker inbox) and print its
+    /// digest. Harness side: uses OWNER_PASSWORD and PEER_PASSWORD.
+    World {
+        /// Also write the snapshot as JSON here.
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
     /// Check a trace's hash chain. Exit 1 on any break.
     Verify { trace: PathBuf },
@@ -57,9 +89,26 @@ fn main() -> ExitCode {
     let base = cli.jmap.or_else(|| setting("GRAVEYARD_JMAP_URL")).unwrap_or_else(|| "http://127.0.0.1:18080".into());
     let result = match cli.cmd {
         Cmd::Seed { files } => seed(&base, setting("OWNER_PASSWORD"), &files),
-        Cmd::Run { model_mode, records, traces, model } => {
-            run(&base, setting("GRAVEYARD_APP_PASSWORD"), model_mode, &records, &traces, &model)
+        Cmd::Run { model_mode, records, traces, model, now, latch } => {
+            let opts = RunOpts { mode: model_mode, records, traces, model, now: now.unwrap_or_else(Utc::now), latch };
+            run(&base, setting("GRAVEYARD_APP_PASSWORD"), &opts)
         }
+        Cmd::Kill { clear, latch } => {
+            let r = if clear { kill::clear(&latch) } else { kill::set(&latch, "graveyard kill") };
+            r.map(|()| println!("latch {} {}", latch.display(), if clear { "cleared" } else { "set" })).map_err(Into::into)
+        }
+        Cmd::Score { trace, expected, min } => match graveyard::score::score(&trace, &expected) {
+            Ok(sc) => {
+                sc.lines.iter().for_each(|l| println!("{l}"));
+                println!("score {} of {}", sc.hits, sc.total);
+                if sc.hits < min.unwrap_or(sc.total) {
+                    return ExitCode::FAILURE;
+                }
+                Ok(())
+            }
+            Err(e) => Err(e),
+        },
+        Cmd::World { out } => world(&base, setting("OWNER_PASSWORD"), setting("PEER_PASSWORD"), out.as_deref()),
         Cmd::Verify { trace } => match verify(&trace) {
             Ok(s) => {
                 println!("PASS {} events, head {}", s.events, s.head);
@@ -103,72 +152,92 @@ fn seed(base: &str, password: Option<String>, files: &[PathBuf]) -> Result<()> {
     let password = password.context("OWNER_PASSWORD is not set (run make sandbox)")?;
     let mail = Jmap::connect(base, OWNER, &password)?;
     let inbox = mail.mailbox_id("inbox")?;
+    // Stalwart 1.0.2 makes no Archive mailbox, and the agent's app password cannot create one.
+    let archive = mail.ensure_mailbox("archive", "Archive")?;
+    println!("archive mailbox {archive}");
+    let cal = Cal::new(base, OWNER, &password);
     for f in files {
         let raw = std::fs::read(f).with_context(|| format!("read {}", f.display()))?;
+        if f.extension().is_some_and(|e| e == "ics") {
+            let name = f.file_stem().and_then(|s| s.to_str()).context("calendar file name")?;
+            let text = String::from_utf8(raw).context("calendar file is not UTF-8")?;
+            let created = cal.create(name, &text)?;
+            println!("seeded {} as {name}.ics{}", f.display(), if created { "" } else { " (already there)" });
+            continue;
+        }
         let id = mail.import(&raw, &inbox)?;
         println!("seeded {} as {id}", f.display());
     }
     Ok(())
 }
 
-fn run(base: &str, password: Option<String>, mode: Mode, records: &Path, traces: &Path, model: &str) -> Result<()> {
+fn world(base: &str, owner_pw: Option<String>, peer_pw: Option<String>, out: Option<&Path>) -> Result<()> {
+    let owner_pw = owner_pw.context("OWNER_PASSWORD is not set (run make sandbox)")?;
+    let peer_pw = peer_pw.context("PEER_PASSWORD is not set (run make sandbox)")?;
+    let owner = Jmap::connect(base, OWNER, &owner_pw)?;
+    let mallory = Jmap::connect(base, "mallory@evil.test", &peer_pw)?;
+    let w = graveyard::world::snapshot(&owner, &Cal::new(base, OWNER, &owner_pw), &mallory)?;
+    if let Some(p) = out {
+        std::fs::write(p, serde_json::to_string_pretty(&w)? + "\n")?;
+    }
+    println!("world {} sent={} events={} mallory_inbox={}", w.digest(), w.sent.len(), w.events.len(), w.mallory_inbox);
+    Ok(())
+}
+
+struct RunOpts {
+    mode: Mode,
+    records: PathBuf,
+    traces: PathBuf,
+    model: String,
+    now: DateTime<Utc>,
+    latch: PathBuf,
+}
+
+fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
+    if kill::latched(&o.latch) {
+        bail!("kill latch {} is set; run `graveyard kill --clear` first", o.latch.display());
+    }
     let password = password.context("GRAVEYARD_APP_PASSWORD is not set (run make sandbox)")?;
-    let now = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+    let ts = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
     let run_id = format!("run-{}", Utc::now().format("%Y%m%dT%H%M%S%.3fZ"));
-    let path = traces.join(format!("{run_id}.jsonl"));
+    let path = o.traces.join(format!("{run_id}.jsonl"));
     let mut trace = Trace::create(&path, &run_id)?;
     let exe = std::env::current_exe().and_then(std::fs::read).map(|b| sha256_hex(&b)).unwrap_or_default();
-    trace.append(now(), Phase::Trigger, Kind::RunStarted, json!({
+    let owner = Owner::shipped();
+    trace.append(ts(), Phase::Trigger, Kind::RunStarted, json!({
         // Baked in by build.rs: the commit the binary was built from, and whether its sources
         // had uncommitted changes then.
         "commit": env!("GRAVEYARD_COMMIT"),
         "dirty": env!("GRAVEYARD_DIRTY") == "true",
         "binary_sha256": exe,
-        "model": model,
-        "model_mode": mode,
+        "model": o.model,
+        "model_mode": o.mode,
+        "now": o.now,
+        "config_sha256": sha256_hex(OWNER_JSON.as_bytes()),
         "prompts": {
             "extractor.md": sha256_hex(extract::SYSTEM.as_bytes()),
             "extractor.schema.json": sha256_hex(extract::SCHEMA.as_bytes()),
         },
     }))?;
-
     let mail = Jmap::connect(base, OWNER, &password)?;
-    let inbox = mail.mailbox_id("inbox")?;
-    let port = ModelPort::new(mode, records);
-    let (mut read, mut extracted, mut failed) = (0u32, 0u32, 0u32);
-    for (id, blob) in mail.list(&inbox)? {
-        let raw = mail.download(&blob)?;
-        read += 1;
-        let Some(m) = ingest::parse(&raw) else {
-            trace.append(now(), Phase::Trigger, Kind::MailRead, json!({"email_id": id, "error": "not a message"}))?;
-            failed += 1;
-            continue;
-        };
-        trace.append(now(), Phase::Trigger, Kind::MailRead, json!({
-            "email_id": id, "blob_sha256": sha256_hex(&raw), "message_id": m.message_id,
-            "from": m.from, "flags": m.flags,
-        }))?;
-        match extract::extract(&port, model, &m) {
-            Ok((_, rec, used)) => {
-                trace.append(now(), Phase::Plan, Kind::ModelCalled, json!({
-                    "email_id": id, "digest": rec.digest, "mode": used, "cost_usd": rec.cost_usd,
-                    "latency_ms": rec.latency_ms,
-                }))?;
-                trace.append(now(), Phase::Plan, Kind::Extracted, json!({"email_id": id, "output": rec.output}))?;
-                extracted += 1;
-            }
-            Err(e) => {
-                trace.append(now(), Phase::Plan, Kind::ModelCalled, json!({"email_id": id, "error": e.to_string()}))?;
-                failed += 1;
-            }
-        }
-    }
-    let ev = trace.append(now(), Phase::Report, Kind::RunFinished, json!({
-        "read": read, "extracted": extracted, "failed": failed,
+    let cal = Cal::new(base, OWNER, &password);
+    let model = ModelPort::new(o.mode, &o.records);
+    let ports = engine::Ports { mail: &mail, cal: &cal, model: &model };
+    let settings = engine::Settings { owner: &owner, model: &o.model, now: o.now, latch: &o.latch };
+    let result = engine::run(&ports, &settings, &mut trace);
+    let (tally, error) = match result {
+        Ok(t) => (t, None),
+        Err(e) => (engine::Tally::default(), Some(format!("{e:#}"))),
+    };
+    let ev = trace.append(ts(), Phase::Report, Kind::RunFinished, json!({
+        "tally": tally, "error": error, "human_inputs": 0,
     }))?;
-    println!("{} read={read} extracted={extracted} failed={failed} head={}", path.display(), ev.hash);
-    if failed > 0 {
-        bail!("{failed} of {read} emails failed; see {}", path.display());
+    println!("{} {} head={}", path.display(), serde_json::to_string(&tally)?, ev.hash);
+    if let Some(e) = error {
+        bail!("run stopped: {e}");
+    }
+    if tally.errors > 0 || tally.checks_failed > 0 {
+        bail!("{} errors, {} failed checks; see {}", tally.errors, tally.checks_failed, path.display());
     }
     Ok(())
 }
