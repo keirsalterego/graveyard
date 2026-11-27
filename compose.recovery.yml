@@ -1,0 +1,6 @@
+# Used only by scripts/sandbox.sh for the first start: management API only, no mail services.
+services:
+  stalwart:
+    environment:
+      STALWART_RECOVERY_MODE: "1"
+      STALWART_RECOVERY_ADMIN: admin:${STALWART_ADMIN_PASSWORD:?}

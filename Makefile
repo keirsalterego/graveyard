@@ -1,0 +1,12 @@
+.PHONY: sandbox dev-proxy sandbox-down
+
+# Fresh Stalwart with the fictional world and the agent's app password.
+sandbox:
+	scripts/sandbox.sh
+
+# Development only: forward 127.0.0.1:18080 to Stalwart. Not part of the judge path.
+dev-proxy:
+	docker compose -f compose.yml -f compose.dev.yml up -d devproxy
+
+sandbox-down:
+	docker compose -f compose.yml -f compose.dev.yml --profile tools down -v --remove-orphans

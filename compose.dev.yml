@@ -1,0 +1,9 @@
+# Development only: lets `cargo run` on the host reach Stalwart at 127.0.0.1:18080.
+# A forwarder joins both networks; Stalwart itself still has no route out.
+services:
+  devproxy:
+    image: alpine/socat:1.8.0.3
+    command: TCP-LISTEN:8080,fork,reuseaddr TCP:stalwart:8080
+    ports: ["127.0.0.1:18080:8080"]
+    networks: [sandbox, egress]
+    depends_on: [stalwart]
