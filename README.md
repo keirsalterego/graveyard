@@ -32,6 +32,21 @@ The kill, stop, budget and fault rows ran again on the 28 G2 seeds at `78c0e16`;
 
 CI runs `make judge` and four of these scripts (cron, budget, faults, stop-live) on a clean runner on every push, with no model call: job `proofs` in `.github/workflows/check.yml`. First green on `c93ed74`, 58 s to 3 min 42 s per script. Kill-anywhere takes 33 minutes for its 224 nights (`evidence/kill-anywhere/`), so it stays a local run.
 
+## What Sam got
+
+Sam Whitfield (seed `M01`) wrote: "Could we grab 30 minutes this week to go over the integration timeline? Mornings my time are fine." The night run booked a half hour that is morning for Sam and inside Kiran's hours, and sent this with the invite attached:
+
+```
+Hello,
+
+Booked: Tue 1 Dec, 21:00 to 21:30 IST (07:30 to 08:00 PST), 30 minutes. The calendar invite is attached.
+
+-- 
+Sent by Graveyard Shift, an AI assistant working for Kiran. Kiran hasn't read this message yet.
+```
+
+The trace keeps the body's SHA-256, not the body. This text hashes to `c41f72d1...`, the `body_sha256` of line `seq 22` in `evidence/judge/run-20261127T225809.553Z.jsonl`; the [handbook](https://keirsalterego.github.io/graveyard/how/one-night.html) has the command to check it. The event is in `evidence/judge/world-judge.json`, read back from the server: 1 Dec, 15:30 to 16:00 UTC, Sam the only attendee.
+
 ## Try it
 
 ```
