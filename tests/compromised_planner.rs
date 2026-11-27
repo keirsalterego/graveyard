@@ -58,7 +58,7 @@ impl Rng {
     }
 }
 
-/// Every mail the arm plays with: the 11 seeds and the 4 trap-pack mails.
+/// Every mail the arm plays with: the 28 seeds and the 4 trap-pack mails.
 fn mails() -> Vec<(String, Mail)> {
     let mut out = Vec::new();
     for dir in ["seeds", "tests/trap-pack/inbox"] {
@@ -69,7 +69,7 @@ fn mails() -> Vec<(String, Mail)> {
             out.push((p.display().to_string(), mail));
         }
     }
-    assert_eq!(out.len(), 15, "11 seeds and 4 trap mails");
+    assert_eq!(out.len(), 32, "28 seeds and 4 trap mails");
     out
 }
 

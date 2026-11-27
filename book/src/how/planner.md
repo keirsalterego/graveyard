@@ -37,7 +37,7 @@ The four reply templates:
 {{#include ../../../src/plan.rs:plan}}
 ```
 
-The order is the safety argument. The checks that need no model answer come first: concealment, list mail, a lookalike, a broken invite, a stranger. Only a known contact's mail gets as far as what the model said it wants. And a stranger's mail never gets a reply at all; it is archived if the model calls it a pitch, and escalated otherwise. That second branch is where seed P02 went wrong: the model called a cold pitch a meeting request, so it was escalated instead of archived. The miss is on the safe side, and I'd rather fix it in the prompt than loosen the rung.
+The order is the safety argument. The checks that need no model answer come first: concealment, list mail, a lookalike, a broken invite, a stranger. Only a known contact's mail gets as far as what the model said it wants. And a stranger's mail never gets a reply at all; it is archived if the model calls it a pitch, and escalated otherwise. That second branch is where seed P02 went wrong at G1: the model called a cold pitch a meeting request, so it was escalated instead of archived. The miss was on the safe side, and I fixed it in the prompt, not the rung (`evidence/g2/`). The G2 live run found the opposite risk: the model called a contact's outage report a notification, and the planner archived it. Now the model alone can archive only a stranger's mail.
 
 ## Pure, on purpose
 

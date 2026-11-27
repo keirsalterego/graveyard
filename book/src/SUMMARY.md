@@ -27,6 +27,7 @@
 
 - [How to check every number](proof/reproduce.md)
 - [make judge](proof/judge.md)
+- [G2: 28 seeds, live and replay](proof/g2.md)
 - [G1: eleven seeds, live and replay](proof/g1.md)
 - [The organizers' trap pack](proof/trap-pack.md)
 - [Closing the loop](proof/close.md)

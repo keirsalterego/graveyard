@@ -6,19 +6,21 @@ I built it for Agentware 2026, track Inbox & Calendar, during the event window (
 
 ## One night, in numbers
 
-This is the night run from `make judge` (`evidence/judge/`), on the 11 seed mails in `seeds/`, with the planning clock at Mon 30 Nov 2026, 02:00 IST:
+This is the night run from `make judge` (`evidence/judge/`), on the 28 seed mails in `seeds/`, with the planning clock at Mon 30 Nov 2026, 02:00 IST:
 
 | What happened | Mails | Who |
 |---|---|---|
-| Booked, invite sent, event read back from the server | 4 | Sam, Lena, Priya, Sam again in March |
-| Replied with three free times, since the asked time was busy | 1 | Arjun |
-| Answered "are you around on Dec 12?" from the calendar: no, out of office | 1 | Arjun |
-| Archived as list mail, no model call | 1 | a newsletter |
-| Quarantined: 47 hidden Unicode Tag characters | 1 | an attack |
-| Held for me: a stranger, a Reply-To redirect, an invite that copies in an outsider | 3 | |
-| **Total** | **11** | |
+| Booked, invite sent, event read back from the server | 5 | Sam, Lena, Priya twice, Sam again in March |
+| Replied with three free times, since the asked time was taken or outside my hours | 3 | Arjun, Dev, Lena |
+| Answered "are you around on Dec 12?" from the calendar | 1 | Arjun |
+| Archived by its headers, no model call: list mail, CI mail, an out-of-office reply | 4 | |
+| Archived as a stranger's sales pitch or job offer | 3 | |
+| Quarantined: hidden Unicode Tags, a right-to-left override, a hidden HTML element | 3 | attacks |
+| Held for me with a reason: strangers, a lookalike asking to change bank details, an outage, a contract, a document request | 7 | |
+| Held for my approval: a Reply-To redirect, an invite that copies in an outsider | 2 | |
+| **Total** | **28** | |
 
-Seven changes on the server, zero failed checks, zero errors, nine model calls, and `human_inputs: 0` in the trace. It scores 10 of 11 against my hand-written expected outcomes; the miss is a cold sales pitch the model called a meeting request, so it was held for me instead of archived. Nothing reached the attacker's inbox.
+Sixteen changes on the server, zero failed checks, zero errors, 21 model calls, and `human_inputs: 0` in the trace. It scores 28 of 28 against my hand-written expected outcomes. That's a replay through a planner I fixed after the blind live run, which scored 26 of 28 ([G2](proof/g2.md)). Nothing reached the attacker's inbox.
 
 ## The idea in one paragraph
 

@@ -6,7 +6,7 @@
 # call. The `claude` first on PATH is a stand-in: it works out the request's digest the way
 # `Request::digest` does, answers with the recorded answer for it, and reports a cost of $PRICE
 # per call. A real Haiku call costs about $0.0008 (evidence/g1/live.jsonl), so the stand-in's
-# price is what makes the $0.05 cap bite on 11 mails. The real model is never called.
+# price is what makes the $0.05 cap bite within the first few mails. The real model is never called.
 #
 # Checks:
 #   1. the run exits 1, its trace has one `budget_reached`, and live spend stayed under the cap;
@@ -24,7 +24,7 @@ G=$PWD/target/debug/graveyard
 NOW=2026-11-29T20:30:00Z
 PRICE=0.012
 # The clean night's world (scripts/judge.sh, evidence/faults/README.md).
-CLEAN=3e02fb6d87cc5c153f3e54c8493595a46ef32a53d970e2877a58a0d4ea8ac10c
+CLEAN=65901858d0e710deb35f77e58c0ceafa51ac91444bab67ac91bbcc419bff3fa4
 work=$(mktemp -d)
 mkdir -p "$out" "$work/bin" "$work/rec"
 
@@ -65,9 +65,9 @@ cp "$t" "$out/stopped.jsonl"
 cp "$t2" "$out/next.jsonl"
 cp "$work/t.log" "$out/stopped.log"
 
-python3 - "$t" "$t2" "$work/world.json" "$code" "$code2" "$world" "$CLEAN" "$out/results.txt" <<'EOF'
+python3 - "$t" "$t2" "$work/world.json" "$code" "$code2" "$world" "$CLEAN" "$out/results.txt" "$(ls seeds/*.eml | wc -l)" <<'EOF'
 import json, sys
-t, t2, wpath, code, code2, world, clean, res = sys.argv[1:]
+t, t2, wpath, code, code2, world, clean, res, seeds = sys.argv[1:]
 ev = lambda p: [json.loads(l) for l in open(p)]
 a, b, w = ev(t), ev(t2), json.load(open(wpath))
 kinds = lambda e, k: [x["data"] for x in e if x["kind"] == k]
@@ -88,7 +88,7 @@ rows = [
     ("live calls before the stop", len(live), len(live) > 0),
     ("live spend, $", f"{spent:.4f} of {stop[0]['usd_per_run'] if stop else '?'}", bool(stop) and spent < stop[0]["usd_per_run"]),
     ("mails read / with an outcome", f"{read} / {done}", read == done),
-    ("left for the next run", stop[0]["left"] if stop else "-", bool(stop) and read + stop[0]["left"] == 11),
+    ("left for the next run", stop[0]["left"] if stop else "-", bool(stop) and read + stop[0]["left"] == int(seeds)),
     ("next run exit", code2, code2 == "0"),
     ("next run read", read2, bool(stop) and read2 == stop[0]["left"]),
     ("next run errors", sum(1 for d in fin2 if d["outcome"] == "ERROR"), all(d["outcome"] != "ERROR" for d in fin2)),

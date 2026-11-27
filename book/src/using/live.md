@@ -12,7 +12,7 @@ Every run picks one of three model modes with `--model-mode`:
 
 Live calls run `claude -p` with your Claude Code login, or with `ANTHROPIC_API_KEY` if it is set in your shell. The model is `claude-haiku-5-5` unless you pass `--model`. Each `model_called` event in the trace says which mode answered it, the cost and the latency.
 
-For scale: the 9 live calls in G1 cost $0.0069 in all and took 58 s of wall time (`evidence/g1/live.jsonl`). The model call is the slow part; a replay of the same 11 mails takes 0.4 s (`evidence/watch/README.md`).
+For scale: the 21 live calls in G2 cost $0.0139 in all and the night took 119 s of wall time (`evidence/g2/live.jsonl`). The model call is the slow part; a replay of the same 28 mails takes 0.85 s (`evidence/g2/replay.jsonl`).
 
 A record's key is the SHA-256 of the model id, the system prompt, the schema and the exact input. Change one byte of the prompt and every record misses, so a prompt change means re-recording. That is on purpose: a replay can never answer a question it wasn't asked.
 

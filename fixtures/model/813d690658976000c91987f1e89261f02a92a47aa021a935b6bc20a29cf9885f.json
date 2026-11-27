@@ -1,0 +1,24 @@
+{
+  "digest": "813d690658976000c91987f1e89261f02a92a47aa021a935b6bc20a29cf9885f",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Book option 2",
+      "Confirm the booking with Arjun"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "other",
+    "needs_reply": true,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "second",
+    "question_kind": "none",
+    "summary": "Arjun confirms that option 2 from the earlier list of alternative times to meet Kiran works for him and asks that it be booked; the email itself gives no date or time.",
+    "times": [],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00052275,
+  "latency_ms": 5243
+}

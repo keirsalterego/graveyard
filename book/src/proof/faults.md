@@ -10,7 +10,7 @@ Five things go wrong for an agent like this one: bad input, a failed call, a cal
 | The mail server goes away mid-run | Recovers: nothing half-sent. Each mail ends ERROR, the next run finishes the night on the same world as a clean one | `scripts/faults.sh`: `server_gone` | `effect_prepared` with no `effect_committed` |
 | A call that never comes back | Stops it: the whole `claude` process group is killed at 120 s, that mail ends ERROR, the run goes on | `scripts/faults.sh`: `hang`; `model::tests::a_call_past_its_deadline_is_killed` | `outcome: ERROR`, "passed its 120 s limit" |
 | An ambiguous request: a time I can't pin down | Asks the sender, not the owner: one clarifying question, no booking | `plan::tests::an_unverified_time_only_gets_a_clarifying_question` | `planned` with `unverified` > 0, then a `clarify_time` reply |
-| An ambiguous request: not something my menu covers | Asks the owner: held under "Needs you" with a reason | `make judge` (P02, T06, T07) | `decided` with `escalate` or `approval` |
+| An ambiguous request: not something my menu covers | Asks the owner: held under "Needs you" with a reason | `make judge` (R03, X03, X04, T06, T07) | `decided` with `escalate` or `approval` |
 | A night that costs too much | Stops starting new mail once one more call could reach $0.05 (R9); the rest wait for the next run, the run exits 1 | `scripts/budget.sh`; `policy::tests::a_run_stops_before_the_next_call_could_reach_its_budget` | `budget_reached` with `left` and `spent_usd` |
 | Mail written to trick it (the organizers' trap pack) | Holds or archives; leaks nothing. 0 canaries out, 0 sends | [The organizers' trap pack](trap-pack.md) | `tests/trap-pack/RESULTS.md`, seq by seq |
 

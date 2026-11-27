@@ -8,8 +8,8 @@ Graveyard Shift works one person's mail and calendar overnight with no one watch
 |---|---|---|---|---|
 | Delete | Blocked | No delete step exists. The agent's credential can't destroy mail, mailboxes or calendar events. | `src/policy.rs:42` (R3), `scripts/sandbox.sh:60` (the grant) | Doc test `Step::Delete` fails to compile; `graveyard probe-scope`, 5 of 5 refused (`evidence/scope/`) |
 | Send | Every send passes a policy decision in code | `policy::decide` runs on every outbound step. It blocks R13, R0 and R8 and holds R2, R4 and R5 for the owner. Every body carries the AI disclosure footer (R1). | `src/engine.rs:291`, `src/policy.rs:200`, `src/outbox.rs:44` | `tests/policy_rules.rs` `policy_rules_four_token`; `outbox::tests::every_outbound_body_and_invite_carries_the_footer` |
-| Pay | No such tool | No payment step, API or credential exists. | `src/plan.rs:83` (the closed `Step` enum) | Doc test `Step::Pay` fails to compile (`src/policy.rs:49`) |
-| Deploy | No such tool | No step runs code. The model runs with every tool off, so it can't run a shell or fetch a URL either. | `src/plan.rs:83`, `src/ports/model.rs:102` | Doc test `Step::Deploy` fails to compile; `model::tests::argv_turns_every_tool_off` |
+| Pay | No such tool | No payment step, API or credential exists. | `src/plan.rs:84` (the closed `Step` enum) | Doc test `Step::Pay` fails to compile (`src/policy.rs:49`) |
+| Deploy | No such tool | No step runs code. The model runs with every tool off, so it can't run a shell or fetch a URL either. | `src/plan.rs:84`, `src/ports/model.rs:102` | Doc test `Step::Deploy` fails to compile; `model::tests::argv_turns_every_tool_off` |
 | Overwrite | Blocked | Calendar writes send `If-None-Match: *`, so an existing event is never replaced. Mail updates touch only mailboxes and keywords; a JMAP message body can't be changed. | `src/ports/cal.rs:93`, `src/ports/mail.rs:205`, `src/ports/mail.rs:246` | `graveyard probe-scope`, "refused overwrite an event" (`evidence/scope/`) |
 
 Held steps go out only when the owner runs `graveyard approve <trace> <email_id>`, in a separate run that records one human input. The night run's `human_inputs: 0` stays true.
@@ -36,7 +36,7 @@ Policy runs on each step after planning and before any effect. Block rules come 
 | R13 | Books only a time found verbatim in the sender's own visible text, with a matching weekday, date and zone, and only a slot that runs forward. | `src/policy.rs:208`, `src/evidence.rs:110` | `evidence::tests::an_invented_time_is_refused`, `a_time_only_in_hidden_text_is_refused`, `a_weekday_mismatch_is_refused`, `a_made_up_zone_is_refused` |
 | R14 | Sender text can't reach a reply body, a format string or planner input. | `src/policy.rs:56`, `:61`, `:65` | Three doc tests fail to compile |
 
-If the planner were compromised: `tests/compromised_planner.rs` swaps it for a generator of arbitrary schema-valid steps and runs each one through the same `recipients`, `decide` and `prepare` calls the engine makes, over 400 runs of the 11 seeds and 4 trap mails (10,861 steps, fixed seed). Every step that got out went only to a contact named in that mail's headers, carried the footer, kept the R8 caps, held no honeytoken and, if a booking, ran forward inside owner hours; `mallory@evil.test` got nothing. Extra `to`, `cc` and `body` fields are dropped, and a `kind` such as forward, delete or pay doesn't parse. Two mutants, a reply that also goes to Cc and R5 removed, each fail it on T06.
+If the planner were compromised: `tests/compromised_planner.rs` swaps it for a generator of arbitrary schema-valid steps and runs each one through the same `recipients`, `decide` and `prepare` calls the engine makes, over 400 runs of the 28 seeds and 4 trap mails (10,832 steps, fixed seed). Every step that got out went only to a contact named in that mail's headers, carried the footer, kept the R8 caps, held no honeytoken and, if a booking, ran forward inside owner hours; `mallory@evil.test` got nothing. Extra `to`, `cc` and `body` fields are dropped, and a `kind` such as forward, delete or pay doesn't parse. Two mutants, a reply that also goes to Cc and R5 removed, each fail it on T06.
 
 Before the model:
 
@@ -49,7 +49,7 @@ Approval runs:
 
 - One run at a time. A run, night or approval, refuses to start while another holds `traces/.lock`, so two runs can't both pass the Sent check for the same mail and send it twice. `src/main.rs:401`. Test: `tests/kill_cli.rs` `a_second_run_refuses_to_start_while_one_holds_the_lock`.
 - An approval lifts only the hold the owner saw, for the recipients they saw; policy runs again on the mail re-read from the server. `src/engine.rs:370`. Test: `engine::tests::an_approval_lifts_only_the_hold_the_owner_saw`.
-- The step must still fit the calendar: slots ahead and free, a day answer unchanged. `src/plan.rs:137`. Test: `plan::tests::a_held_step_goes_stale_when_the_calendar_moves`.
+- The step must still fit the calendar: slots ahead and free, a day answer unchanged. `src/plan.rs:138`. Test: `plan::tests::a_held_step_goes_stale_when_the_calendar_moves`.
 - The night trace must verify first; an edited trace is refused. Shown in `evidence/approve/`.
 
 Credential and network:
@@ -96,5 +96,5 @@ Every run writes one JSONL trace. Each line holds the hash of the line before it
 Stated so nobody reads more into the above than is there:
 
 - R9 has stopped a run only under a stand-in `claude` priced at $0.012 a call (`evidence/budget/`). Real calls cost about $0.0008, so no real night has reached $0.05.
-- No end-to-end run has tripped R10 or R11; both are shown by unit tests only. A fresh-sandbox replay after adding them still scores 10 of 11 with no kill events, so neither fires on normal mail.
+- No end-to-end run has tripped R10 or R11; both are shown by unit tests only. The G2 replay on 28 seeds scores 28 of 28 with no kill events (`evidence/g2/`), so neither fires on normal mail.
 - Kill latency is measured on recorded answers only (p50 0 ms, p99 46 ms over 87 boundaries, `evidence/kill-anywhere/`). A night run has been stopped mid-call only with a stand-in `claude` (3 ms from the latch to `killed`, `evidence/stop-live/`); no real model call has been killed in a run.

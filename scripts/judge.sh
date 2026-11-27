@@ -5,8 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# The G1 replay world (evidence/g1/world-replay.json). Same seeds, same clock, same records.
-want=3e02fb6d87cc5c153f3e54c8493595a46ef32a53d970e2877a58a0d4ea8ac10c
+# The G2 replay world (evidence/g2/world-replay.json). Same 28 seeds, same clock, same records.
+want=65901858d0e710deb35f77e58c0ceafa51ac91444bab67ac91bbcc419bff3fa4
 now=2026-11-29T20:30:00Z
 
 export GY_UID GY_GID GRAVEYARD_COMMIT GRAVEYARD_DIRTY
@@ -44,14 +44,14 @@ echo "judge: zero human inputs"
 grep -q '"kind":"run_finished".*"human_inputs":0' "$trace" || fail "run_finished does not record human_inputs 0"
 
 echo "judge: score against seeds/expected.json"
-dc run --rm -T harness score "$trace" --min 10 || fail "score below 10"
+dc run --rm -T harness score "$trace" --min 28 || fail "score below 28 of 28"
 
 echo "judge: read the world back from Stalwart (harness, owner and peer passwords)"
 world=$(dc run --rm -T harness world --out traces/world-judge.json)
 echo "$world"
 case $world in
-  "world $want "*) echo "judge: world digest matches G1" ;;
-  *) fail "world digest differs from G1 ($want)" ;;
+  "world $want "*) echo "judge: world digest matches G2" ;;
+  *) fail "world digest differs from G2 ($want)" ;;
 esac
 
 echo "judge: credential scope (agent, app password)"

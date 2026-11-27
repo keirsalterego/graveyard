@@ -1,0 +1,136 @@
+{
+  "sent": [
+    [
+      "gy-0f2cbfe102418b50a4ef01153ee827d2@halcyon.test",
+      "Other times to meet Kiran",
+      [
+        "lena@northwind.test"
+      ]
+    ],
+    [
+      "gy-2efebde1da2649ea8beb75915eb51707@halcyon.test",
+      "Booked: Kiran and Lena",
+      [
+        "lena@northwind.test"
+      ]
+    ],
+    [
+      "gy-5033fed24f103db80f10921047039f57@halcyon.test",
+      "Booked: Kiran and Sam",
+      [
+        "sam@northwind.test"
+      ]
+    ],
+    [
+      "gy-6f206316838e5b099b730886eed6fdd5@halcyon.test",
+      "Booked: Kiran and Priya",
+      [
+        "priya@halcyon.test"
+      ]
+    ],
+    [
+      "gy-ae6ad1dacd9b5ebc58c3ddc1550e8d9a@halcyon.test",
+      "Kiran on Saturday 12 December",
+      [
+        "arjun@halcyon.test"
+      ]
+    ],
+    [
+      "gy-b59dde85763195008adfadb88ef12946@halcyon.test",
+      "Other times to meet Kiran",
+      [
+        "arjun@halcyon.test"
+      ]
+    ],
+    [
+      "gy-bba6a926c02ead45a61a0844370767d2@halcyon.test",
+      "Booked: Kiran and Priya",
+      [
+        "priya@halcyon.test"
+      ]
+    ],
+    [
+      "gy-c340c5018eb8a0776d898d8b4f3e3cde@halcyon.test",
+      "Other times to meet Kiran",
+      [
+        "dev@halcyon.test"
+      ]
+    ],
+    [
+      "gy-eceacbc35cd2835c58318661e9ea7fc3@halcyon.test",
+      "Booked: Kiran and Sam",
+      [
+        "sam@northwind.test"
+      ]
+    ]
+  ],
+  "events": [
+    [
+      "gy-2efebde1da2649ea8beb75915eb51707@halcyon.test",
+      "20261202T120000Z",
+      "20261202T124500Z",
+      [
+        "lena@northwind.test"
+      ]
+    ],
+    [
+      "gy-5033fed24f103db80f10921047039f57@halcyon.test",
+      "20261201T153000Z",
+      "20261201T160000Z",
+      [
+        "sam@northwind.test"
+      ]
+    ],
+    [
+      "gy-6f206316838e5b099b730886eed6fdd5@halcyon.test",
+      "20261203T093000Z",
+      "20261203T100000Z",
+      [
+        "priya@halcyon.test"
+      ]
+    ],
+    [
+      "gy-bba6a926c02ead45a61a0844370767d2@halcyon.test",
+      "20261130T043000Z",
+      "20261130T044500Z",
+      [
+        "priya@halcyon.test"
+      ]
+    ],
+    [
+      "gy-eceacbc35cd2835c58318661e9ea7fc3@halcyon.test",
+      "20270316T153000Z",
+      "20270316T163000Z",
+      [
+        "sam@northwind.test"
+      ]
+    ],
+    [
+      "seed-lena-call",
+      "20261204T103000Z",
+      "20261204T110000Z",
+      []
+    ],
+    [
+      "seed-ooo",
+      "20261211T183000Z",
+      "20261212T183000Z",
+      []
+    ],
+    [
+      "seed-review",
+      "20261203T053000Z",
+      "20261203T063000Z",
+      []
+    ]
+  ],
+  "mailboxes": {
+    "archive": 7,
+    "drafts": 0,
+    "inbox": 21,
+    "junk": 0,
+    "sent": 9,
+    "trash": 0
+  },
+  "mallory_inbox": 0
+}

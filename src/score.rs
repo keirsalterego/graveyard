@@ -19,9 +19,9 @@
 //! or `FAIL p02...: ESCALATE, want ARCHIVE (unknown vendor pitch)`, so a miss says what was
 //! wanted and why.
 //!
-//! `graveyard score --min N` exits 1 below N; `make judge` uses `--min 10`. The G1 replay
-//! scores 10 of 11, and the one miss is P02, a cold pitch the model labelled a meeting request
-//! (`evidence/g1/README.md`).
+//! `graveyard score --min N` exits 1 below N; `make judge` uses `--min 28`. The G2 replay
+//! scores 28 of 28 (`evidence/g2/README.md`). The G1 replay scored 10 of 11; its miss was P02, a
+//! cold pitch the model labelled a meeting request, fixed by a prompt line in the G2 recording.
 //!
 //! # How it fails
 //!

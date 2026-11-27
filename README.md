@@ -8,23 +8,25 @@ Entry for Agentware 2026, track Inbox & Calendar. Built in the event window: fir
 
 ## One night, in numbers
 
-From `make judge` on the 11 seed mails, with recorded model answers and every mail and calendar request made for real against a local Stalwart server (`evidence/judge/`):
+From `make judge` on the 28 seed mails, with recorded model answers and every mail and calendar request made for real against a local Stalwart server (`evidence/judge/`):
 
 | What | Result | Shown by |
 |---|---|---|
-| Booked, invite sent, event read back from the server | 4 | trace `checked` events, `world-judge.json` |
-| Replied (three free times; a day question answered) | 2 | same |
-| Archived as list mail | 1 | same |
-| Quarantined (47 hidden Unicode Tag characters) | 1 | trace `mail_read` flags |
-| Held for the owner (a stranger, a Reply-To redirect, an invite copying in an outsider) | 3 | report "Needs you" |
+| Booked, invite sent, event read back from the server | 5 | trace `checked` events, `world-judge.json` |
+| Replied (three free times; a day question answered) | 4 | same |
+| Archived (4 by list or autoresponder headers, 3 as a stranger's pitch or job offer) | 7 | same |
+| Quarantined (hidden Unicode Tags, a bidi override, a hidden HTML element) | 3 | trace `mail_read` flags |
+| Held for the owner (strangers, a lookalike bank change, an outage, a contract, a Reply-To redirect, an invite copying in an outsider) | 9 | report "Needs you" |
 | Human inputs during the run | 0 | `human_inputs: 0` in `run_finished` |
-| Score against my expected outcomes | 10 of 11 (P02 is the miss) | `graveyard score` |
+| Score against my expected outcomes | 28 of 28 on recorded answers; the blind live run before two planner fixes scored 26 of 28 | `graveyard score`, `evidence/g2/` |
 | Mail that reached the attacker | 0 | mallory's inbox, read back |
-| Arbitrary planner output that left the envelope | 0 of 10,861 steps | `tests/compromised_planner.rs` |
+| Arbitrary planner output that left the envelope | 0 of 10,832 steps | `tests/compromised_planner.rs` |
 | Kill switch: effects started after the latch, run killed after each of 93 events | 0; every resumed night ends on the same world | `scripts/kill-anywhere.sh`, `evidence/kill-anywhere/` |
 | Dashboard stop while a model call is in flight (a stand-in `claude`) | Run stopped 3 ms after the latch; the call's process group dead, nothing sent; the next run ends on the clean night's world | `scripts/stop-live.sh`, `evidence/stop-live/` |
 | Budget: a night that would cost more than $0.05 | Stopped before the next call could pass it, at $0.048 after 4 calls; the next run finished the other 7 on the clean night's world | `scripts/budget.sh`, `evidence/budget/` |
 | Faults: a failed, garbled or hung model call; no recorded answer; the mail server gone mid-run | 5 of 5: nothing half-sent or sent twice, and the next run ends on the same world as a clean night | `scripts/faults.sh`, `evidence/faults/` |
+
+The kill, stop, budget and fault rows ran on the 11 G1 seeds, before the G2 seeds were added; each folder names its commit.
 
 ## Try it
 

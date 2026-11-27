@@ -27,7 +27,7 @@ NOW=2026-11-29T20:30:00Z
 HOLD=60
 PORT=7787
 # The clean night's world (scripts/judge.sh).
-CLEAN=3e02fb6d87cc5c153f3e54c8493595a46ef32a53d970e2877a58a0d4ea8ac10c
+CLEAN=65901858d0e710deb35f77e58c0ceafa51ac91444bab67ac91bbcc419bff3fa4
 work=$(mktemp -d)
 mkdir -p "$out" "$work/bin" "$work/rec" "$work/t"
 

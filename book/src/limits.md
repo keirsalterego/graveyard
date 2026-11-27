@@ -11,14 +11,14 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 
 ## Not shown yet
 
-- **No end-to-end run has tripped R10 or R11.** Both are shown by unit tests only. A replay after adding them still scores 10 of 11 with no kill events, so neither fires on normal mail.
+- **No end-to-end run has tripped R10 or R11.** Both are shown by unit tests only. The G2 replay on 28 seeds scores 28 of 28 with no kill events, so neither fires on normal mail.
 - **Kill latency is measured on recorded answers only:** p50 0 ms, p99 46 ms from the latch to the run's `killed` event, over 87 boundaries (`evidence/kill-anywhere/`). A night run stopped 3 ms after the dashboard's stop while a model call was in flight, but that call was a stand-in `claude` (`evidence/stop-live/`). No real model call has been killed in a run.
 - **The stop during a run came from curl, not a click.** It sent the request the button sends (`evidence/stop-live/`). A click on the page is shown only between runs (`evidence/watch/stopped.png`).
 - **No scheduled night run yet.** Every run so far was started by hand.
+- **The 28 of 28 is a replay through a planner I changed after the live run.** The blind live run at G2 scored 26 of 28: M03 got a day answer instead of a booking, and X03, a customer's outage, was archived. I fixed both in the planner after seeing them, then replayed the same model answers. No live run has been made since (`evidence/g2/`).
 
 ## Known misses
 
-- **P02:** a cold sales pitch from a stranger is escalated instead of archived, because the model called it a meeting request. The fix is a prompt change, which means re-recording every seed, so I'm batching it with the next live recording.
 - **One stray zero-width space quarantines a real mail.** A pasted signature can do it. The owner sees it under "Needs you".
 - **R9 guesses the next call's price** from the dearest call so far, so the first call of a night, or one dearer than all before it, can pass the $0.05 cap. Real calls differ by $0.0005 at most, and no real night has reached the cap: it has only stopped a run under a stand-in priced at $0.012 a call (`evidence/budget/`).
 - **Policy checks a booking's shape, not its length.** It blocks one that ends before it starts (R13) or falls outside owner hours (R6). A 9-hour booking inside one long window would pass `decide`; only the planner keeps meetings to their asked length.
@@ -27,7 +27,7 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 
 ## Small numbers
 
-- **11 seeds.** The scores here are 10 of 11 on my own seeds, with expected outcomes I wrote, and 4 trap pack files from the organizers. That's enough to show each path works. It isn't enough to quote an accuracy rate.
+- **28 seeds.** The scores here are on my own seeds, with expected outcomes I wrote, plus 4 trap pack files from the organizers. I picked the seeds to cover paths the code already had. That's enough to show each path works. It isn't enough to quote an accuracy rate.
 - **All seeds are in English.** I haven't tested other languages.
 - **One model.** Only `claude-haiku-5-5` as the extractor has been run. I haven't compared models.
 

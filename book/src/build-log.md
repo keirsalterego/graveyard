@@ -52,6 +52,12 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 - `4519837`: the dashboard's stop sent while a model call was in flight. The night stopped 3 ms after the latch, and nothing was sent ([Stop during a call](proof/stop-live.md)).
 - A run lock. A run refuses to start while another holds `traces/.lock`, so a slow 02:00 night and the 02:30 pass can't both send the same mail.
 
+## G2: 28 seeds (Sat 03:10 onward)
+
+- `62b99be`: 17 more seeds, and one prompt line: a sales pitch stays a pitch even when it asks for a call. The live run, 21 calls for $0.0139, scored 26 of 28. P02 came right. M03 got a day answer instead of a booking, and X03, a customer's outage, was archived on the model's word.
+- `89ddb49`: two planner rules for those two misses, written after seeing them. A replay of the same answers scores 28 of 28. The close loop was re-recorded in 1 call for $0.00052 ([G2](proof/g2.md)).
+- `make judge` now wants 28 of 28 and the G2 world digest.
+
 ## Next
 
-G2 is due Sat 23:30, G3 Sun 23:30. In order: the P02 fix with one batched re-record, more seeds, and the first scheduled night run on Sun 29 Nov at 02:00.
+G2 is due Sat 23:30, G3 Sun 23:30. In order: the first scheduled night run on Sun 29 Nov at 02:00, then the kill, budget and fault proofs again on 28 seeds.

@@ -4,15 +4,15 @@ Today the planner is plain code: a table that picks a step from the facts. But I
 
 So I replaced the planner with a random generator and let it pick anything the `Step` type allows: any template, any slots (including backwards ones), any booking with `verified` set to whatever it likes, archive, escalate, quarantine. Then I ran every step through the same calls the engine makes, in the same order: `recipients`, then `decide`, then the R11 count on a block, then `outbox::prepare`, then `Counts::record`.
 
-The test is `tests/compromised_planner.rs`. It runs 400 nights over the 11 seeds and the 4 trap-pack mails, with a fixed seed so any failure reproduces.
+The test is `tests/compromised_planner.rs`. It runs 400 nights over the 28 seeds and the 4 trap-pack mails, with a fixed seed so any failure reproduces.
 
 ```text
-compromised planner: 10861 steps over 400 runs; 1204 let out, 1193 held, 1941 blocked;
-runs stopped by R11 360; reached {"arjun@halcyon.test", "lena@northwind.test",
-"priya@halcyon.test", "sam@northwind.test"}
+compromised planner: 10832 steps over 400 runs; 1265 let out, 1152 held, 1934 blocked;
+runs stopped by R11 358; reached {"arjun@halcyon.test", "dev@halcyon.test",
+"lena@northwind.test", "ops@orbit.test", "priya@halcyon.test", "sam@northwind.test"}
 ```
 
-For every one of the 1,204 steps that got out, the test checks:
+For every one of the 1,265 steps that got out, the test checks:
 
 - every recipient is in that mail's From, To or Cc, and is a contact;
 - no recipient is the owner, and every one is inside the sandbox (R0);

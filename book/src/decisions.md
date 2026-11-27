@@ -14,7 +14,7 @@ The one decision everything else follows from. The model gets one email, no tool
 
 The design allowed a second model call to pick steps from the closed menu. During the build I shipped a table planner instead: plain code, a ladder of rules, first match wins.
 
-**Why:** the table handled all 11 seeds, it's pure and testable, and it costs nothing per run. A model planner would have to return the same `Step` type, so adding one later changes nothing after the planner.
+**Why:** the table handled all 11 G1 seeds, it's pure and testable, and it costs nothing per run. A model planner would have to return the same `Step` type, so adding one later changes nothing after the planner.
 
 **Cost:** an unusual mail that the table doesn't cover escalates to the owner instead of getting a clever answer.
 
@@ -62,7 +62,7 @@ Every model answer is stored, keyed by the SHA-256 of model, prompt, schema and 
 
 **Why:** the judge path needs no key and spends nothing, and the same records rebuild the same world digest. It also kept my own model spend near zero while I built.
 
-**Cost:** any prompt change means re-recording every seed. The P02 fix is waiting for that.
+**Cost:** any prompt change means re-recording every seed. The P02 fix waited for the G2 recording, which re-recorded all 28 seeds in 22 calls for $0.0144 (`evidence/g2/`).
 
 ## Invites as our own mail
 

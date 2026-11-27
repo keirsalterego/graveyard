@@ -19,7 +19,7 @@ The dev proxy is the only way in from the host, and it exists only in `compose.d
 cargo run -q -- seed seeds/*.eml seeds/cal/*.ics
 ```
 
-This is harness work, done with the owner's password: it imports the 11 mails into Kiran's inbox and PUTs the 3 events into Kiran's calendar. The agent never runs this.
+This is harness work, done with the owner's password: it imports the 28 mails into Kiran's inbox and PUTs the 3 events into Kiran's calendar. The agent never runs this.
 
 ## 3. One night pass
 
@@ -38,8 +38,8 @@ The default model mode is `replay`: every answer comes from `fixtures/model/`, a
 
 ```console
 cargo run -q -- verify traces/run-<id>.jsonl               # PASS 95 events
-cargo run -q -- score traces/run-<id>.jsonl --min 10       # 10 of 11, exit 0
-cargo run -q -- world --out traces/world.json              # world 3e02fb6d... (as G1)
+cargo run -q -- score traces/run-<id>.jsonl --min 28       # 28 of 28, exit 0
+cargo run -q -- world --out traces/world.json              # world 65901858... (as G2)
 cargo run -q -- probe-scope                                # scope: all 5 refused
 ```
 

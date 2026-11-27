@@ -21,7 +21,8 @@
 //! [`World::digest`] is the SHA-256 of the snapshot as JSON. Server-assigned ids are left out and
 //! every list is sorted, so two fresh sandboxes that end in the same state give the same digest.
 //! That turns "the replay did the same as the live run" into one string compare: the G1 live run
-//! and its replay both give `3e02fb6d...`, and `make judge` checks its own run against that value.
+//! and its replay on 11 seeds both gave `3e02fb6d...`. The G2 replay on 28 seeds gives
+//! `65901858...`, and `make judge` checks its own run against that value.
 //!
 //! # How it fails
 //!

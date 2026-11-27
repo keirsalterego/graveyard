@@ -12,7 +12,7 @@ Three runs on one fresh sandbox, Sat Nov 28 2026 01:02 IST, all built from `b99a
 
 Each `.md` next to a trace is the morning report that run wrote.
 
-Run 2's one model answer was recorded live in that earlier pass (`fixtures/model/59cb7d97...json`, $0.00054, 5.5 s) and replayed here.
+Run 2's one model answer was recorded live in that earlier pass (`fixtures/model/59cb7d97...json`, $0.00054, 5.5 s) and replayed here. The G2 prompt change replaced that record with `813d6906...json` (`evidence/g2/close.jsonl`).
 
 Where the code is:
 
