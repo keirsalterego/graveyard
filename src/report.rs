@@ -231,6 +231,14 @@ fn why(m: &Mail) -> String {
         let to: Vec<&str> = d["to"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
         let rule = d["decision"]["rule"].as_str();
         let step = d["step"]["kind"].as_str().unwrap_or("step");
+        // An approval run that stayed held: say what changed, not the night's rule again.
+        let a = &d["approval"];
+        if a["calendar_agrees"] == false || a["covered"] == false {
+            let what = if a["calendar_agrees"] == false { "the calendar changed after the night run" } else { "policy now gives a different hold" };
+            let noun = if step == "book" { "booking" } else { step };
+            parts.push(format!("Your approval was not used: {what}, so the {noun} you approved no longer fits. Nothing was sent."));
+            continue;
+        }
         match (d["decision"]["decision"].as_str(), rule) {
             (Some("approval"), Some(r)) => parts.push(format!("{r}: {}. The {step} is ready for your approval; nothing was sent.", rule_text(r, &to))),
             (Some("block"), Some(r)) => parts.push(format!("{r}: {}. The {step} was blocked.", rule_text(r, &to))),
@@ -352,5 +360,12 @@ mod tests {
         assert!(r.contains("47 Unicode Tag, 0 zero-width, 0 bidi characters, 0 hidden HTML"), "{r}");
         assert!(r.contains("Booked Tue 1 Dec 2026 21:00 IST."), "{r}");
         assert!(r.contains("To send it: `graveyard approve evidence/g1/replay.jsonl "), "{r}");
+    }
+
+    #[test]
+    fn a_second_approval_says_the_calendar_moved() {
+        let r = render(Path::new("evidence/approve/run-20261127T224840.764Z.jsonl"), chrono_tz::Asia::Kolkata, None).unwrap();
+        assert!(r.contains("Your approval was not used: the calendar changed after the night run, so the booking you approved no longer fits."), "{r}");
+        assert!(!r.contains("ready for your approval"), "{r}");
     }
 }
