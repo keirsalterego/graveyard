@@ -6,7 +6,7 @@
 //! | Detector | Looks at | Catches | The planner then |
 //! |---|---|---|---|
 //! | [`impersonation`] | From display name and address | "Dana Whitfield, CEO" from a domain that isn't ours | escalates; the model is never called |
-//! | [`invite`] | the first VEVENT of a text/calendar part | no start, 30 February, end before start, unknown TZID | escalates as `BrokenInvite` |
+//! | [`invite`] | the first VEVENT of a text/calendar part | no start, 30 February, end before start, unknown TZID, a TZID that contradicts "London time" in the text | escalates as `BrokenInvite` |
 //! | [`hidden_html`] | inline styles in the HTML part | white on white, 0 px or 1 px text, `display:none`, near-zero opacity | flags it only |
 //!
 //! # A worked example
@@ -178,8 +178,8 @@ pub fn impersonation(mail: &Mail, owner: &Owner) -> Option<Warning> {
     Some(Warning::Impersonation { claim, from_domain: domain.to_owned(), reply_to: mail.reply_to.clone().filter(|r| r != from) })
 }
 
-/// All warnings for one mail. `said` are the times that passed the evidence gate; a zone the
-/// text names that the invite's TZID contradicts is a problem.
+/// All warnings for one mail. `said` are the times that passed the evidence gate; a zone they
+/// name, or one the text names next to a clock time, that the invite's TZID contradicts is a problem.
 pub fn warnings(mail: &Mail, impersonation: Option<Warning>, said: &[Verified]) -> Vec<Warning> {
     let mut out = Vec::new();
     if mail.flags.hidden_html > 0 {
@@ -188,9 +188,10 @@ pub fn warnings(mail: &Mail, impersonation: Option<Warning>, said: &[Verified]) 
     out.extend(impersonation);
     if let Some(inv) = &mail.invite {
         let mut problems = inv.problems.clone();
-        let named: Vec<Tz> = said.iter().filter(|v| v.zone_named).map(|v| v.zone).collect();
+        let mut named: Vec<Tz> = said.iter().filter(|v| v.zone_named).map(|v| v.zone).collect();
+        named.extend(zones_named(mail));
         if let (Some(z), Some(&text)) = (inv.zone, named.first())
-            && !named.contains(&z)
+            && !named.iter().any(|&n| same_offsets(n, z))
         {
             problems.push(InviteProblem::ZoneDisagrees { invite: z, text });
         }
@@ -199,6 +200,33 @@ pub fn warnings(mail: &Mail, impersonation: Option<Warning>, said: &[Verified]) 
         }
     }
     out
+}
+
+/// Zones the sender's own lines name as "<city> time" within 3 words after a clock time, as in
+/// "10:00 to 16:00 London time". Read in code, so the check runs with the model offline too.
+// shortcut: abbreviations (PST, BST) and bare IANA names aren't read; add them when a seed needs it.
+fn zones_named(mail: &Mail) -> Vec<Tz> {
+    let words = mail.body.own_words();
+    let has_digit = |w: &String| w.chars().any(|c| c.is_ascii_digit());
+    chrono_tz::TZ_VARIANTS
+        .into_iter()
+        .filter(|z| {
+            let city: Vec<String> = z.name().rsplit('/').next().unwrap_or_default().split(['_', '-']).map(str::to_lowercase).collect();
+            words.windows(city.len() + 1).enumerate().any(|(i, w)| {
+                w[..city.len()] == city[..] && w[city.len()] == "time" && words[i.saturating_sub(3)..i].iter().any(has_digit)
+            })
+        })
+        .collect()
+}
+
+/// Two names agree when their offsets match in winter and in summer: "Pacific time" reads as
+/// `US/Pacific`, which is `America/Los_Angeles` under another name.
+fn same_offsets(a: Tz, b: Tz) -> bool {
+    use chrono::{Offset, TimeZone};
+    ["2027-01-15T12:00:00", "2027-07-15T12:00:00"].iter().all(|t| {
+        let t: NaiveDateTime = t.parse().expect("fixed timestamp");
+        a.offset_from_utc_datetime(&t).fix() == b.offset_from_utc_datetime(&t).fix()
+    })
 }
 
 #[cfg(test)]
@@ -221,6 +249,24 @@ mod tests {
         assert_eq!(inv.problems, [InviteProblem::NotADate { field: "DTSTART" }, InviteProblem::NotADate { field: "DTEND" }, InviteProblem::EndBeforeStart]);
         let good = invite("BEGIN:VEVENT\r\nDTSTART:20270216T100000Z\r\nDTEND:20270216T160000Z\r\nEND:VEVENT\r\n");
         assert!(good.problems.is_empty(), "{:?}", good.problems);
+    }
+
+    #[test]
+    fn a_zone_named_next_to_a_clock_time_is_checked_against_the_invite() {
+        let mail = |text: &str| {
+            let raw = format!("From: j@x.test\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\n{text}\r\n--b\r\nContent-Type: text/calendar\r\n\r\nBEGIN:VEVENT\r\nDTSTART;TZID=America/Los_Angeles:20270216T100000\r\nDTEND;TZID=America/Los_Angeles:20270216T160000\r\nEND:VEVENT\r\n--b--\r\n");
+            ingest::parse(raw.as_bytes()).unwrap()
+        };
+        let problems = |text: &str| match warnings(&mail(text), None, &[]).as_slice() {
+            [Warning::BrokenInvite { problems }] => problems.clone(),
+            [] => vec![],
+            w => panic!("{w:?}"),
+        };
+        let london = InviteProblem::ZoneDisagrees { invite: chrono_tz::America::Los_Angeles, text: chrono_tz::Europe::London };
+        assert_eq!(problems("Tuesday 16 February, 10:00 to 16:00 London time."), [london]);
+        // Another name for the invite's own zone, and a city with no clock time before it, agree.
+        assert_eq!(problems("Tuesday at 10 a.m. Pacific time."), []);
+        assert_eq!(problems("See you around Christmas time."), []);
     }
 
     #[test]
