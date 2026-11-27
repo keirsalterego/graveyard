@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [cron, budget, faults, stop-live]
+        script: [cron, budget, faults, stop-live, check-fault]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.100

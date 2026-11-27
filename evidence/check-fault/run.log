@@ -1,0 +1,5 @@
+/tmp/tmp.FgEaDuatDG/t/run-20261127T232652.259Z.jsonl {"read":28,"model_calls":21,"effects":16,"checks_failed":1,"errors":0,"killed":false,"budget_reached":false} head=477c258bbb20026fc75490de3d176a87a5fedae85a0bf8b36684c416facfb13a
+report /tmp/tmp.FgEaDuatDG/t/run-20261127T232652.259Z.md
+graveyard: 0 errors, 1 failed checks; see /tmp/tmp.FgEaDuatDG/t/run-20261127T232652.259Z.jsonl
+/tmp/tmp.FgEaDuatDG/t2/run-20261127T232653.618Z.jsonl {"read":0,"model_calls":0,"effects":0,"checks_failed":0,"errors":0,"killed":false,"budget_reached":false} head=8943a8e5dc9f1ff5ae00925fa3e403fd99bf86d28f8421b5176307f85256df82
+report /tmp/tmp.FgEaDuatDG/t2/run-20261127T232653.618Z.md
