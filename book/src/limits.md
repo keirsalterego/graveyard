@@ -12,8 +12,8 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 ## Not shown yet
 
 - **No end-to-end run has tripped R10 or R11.** Both are shown by unit tests only. A replay after adding them still scores 10 of 11 with no kill events, so neither fires on normal mail.
-- **Kill latency is measured on recorded answers only:** p50 0 ms, p99 46 ms from the latch to the run's `killed` event, over 87 boundaries (`evidence/kill-anywhere/`). A live model call stops within 500 ms of the latch in its unit test; no live run has been killed mid-call yet.
-- **The dashboard's stop button hasn't been pressed during a live run.** A replay is over in 0.4 s, too fast to catch.
+- **Kill latency is measured on recorded answers only:** p50 0 ms, p99 46 ms from the latch to the run's `killed` event, over 87 boundaries (`evidence/kill-anywhere/`). A night run stopped 3 ms after the dashboard's stop while a model call was in flight, but that call was a stand-in `claude` (`evidence/stop-live/`). No real model call has been killed in a run.
+- **The stop during a run came from curl, not a click.** It sent the request the button sends (`evidence/stop-live/`). A click on the page is shown only between runs (`evidence/watch/stopped.png`).
 - **No scheduled night run yet.** Every run so far was started by hand.
 
 ## Known misses

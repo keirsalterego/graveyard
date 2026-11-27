@@ -34,6 +34,7 @@
 - [Credential scope](proof/scope.md)
 - [If the planner went bad](proof/envelope.md)
 - [Kill anywhere](proof/kill.md)
+- [Stop during a call](proof/stop-live.md)
 - [When things go wrong](proof/faults.md)
 - [Live monitoring](proof/watch.md)
 

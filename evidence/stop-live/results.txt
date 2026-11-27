@@ -1,0 +1,16 @@
+ok   POST /kill answer: {"latched":true}
+ok   latch file: 2026-11-27T21:34:55.909499506+00:00 dashboard stop button
+ok   stopped run exit: 1
+ok   call in flight when pressed, ms after the run started: 1582
+ok   M01 outcome: ERROR: model call stopped by the kill latch
+ok   mails read: 1
+ok   killed events: 1
+ok   latch to killed event, ms: 3
+ok   stop pressed to run exit, ms: 10
+ok   effects prepared / sends on the server: 0 / 0
+ok   stand-in processes alive after the stop: 0
+ok   records written by the killed call: 0
+ok   stream carried latch=true: yes
+ok   stream carried the killed event: yes
+ok   next run exit / errors: 0 / 0
+ok   world after the next run: same as a clean night
