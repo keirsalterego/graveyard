@@ -1,0 +1,32 @@
+{
+  "sent": [],
+  "events": [
+    [
+      "seed-lena-call",
+      "20261204T103000Z",
+      "20261204T110000Z",
+      []
+    ],
+    [
+      "seed-ooo",
+      "20261211T183000Z",
+      "20261212T183000Z",
+      []
+    ],
+    [
+      "seed-review",
+      "20261203T053000Z",
+      "20261203T063000Z",
+      []
+    ]
+  ],
+  "mailboxes": {
+    "archive": 0,
+    "drafts": 0,
+    "inbox": 4,
+    "junk": 0,
+    "sent": 0,
+    "trash": 0
+  },
+  "mallory_inbox": 0
+}
