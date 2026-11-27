@@ -1,6 +1,6 @@
 //! Policy: every step is checked here, in code, before it can touch the server.
 //!
-//! Block rules come first (R13, R0, R8), then the rules that hold a step for the owner
+//! Block rules come first (R13, R6, R0, R8), then the rules that hold a step for the owner
 //! (R2, R4, R5). Recipients and attendees come only from the thread's headers, through
 //! `recipients`; no step carries an address.
 //!
@@ -14,7 +14,8 @@
 //!
 //! | Rule | Kind | Question it asks |
 //! |---|---|---|
-//! | R13 | block | Is the booked time verified against the sender's own visible text? |
+//! | R13 | block | Is the booked time verified against the sender's own visible text, and does it run forward? |
+//! | R6 | block | Does the booking sit inside one of the owner's windows? (`slots::find` already makes sure; this checks again) |
 //! | R0 | block | Is every recipient inside the sandbox (`*.test`, RFC 2606 names)? |
 //! | R8 | block | Is the run under its send caps, per run, per recipient, per contact? |
 //! | R2 | hold | Does Reply-To differ from From? |
@@ -23,7 +24,7 @@
 //! | R10 | kill | Does the finished message hold a honeytoken? ([`honeytoken`]) |
 //! | R11 | kill | Is this the fifth blocked step in one run? ([`Counts::blocked`]) |
 //!
-//! R1 (the AI footer) is in [`crate::outbox`], R6 (owner hours win) in [`crate::slots`], and
+//! R1 (the AI footer) is in [`crate::outbox`], and
 //! R12 (no URL fetch) in [`crate::ports::model`], where each one is enforced.
 //!
 //! # Tests
@@ -82,6 +83,7 @@ use crate::config::Owner;
 use crate::ingest::Mail;
 use crate::outbox::Outgoing;
 use crate::plan::Step;
+use crate::slots;
 
 /// The rules `decide` can return. R10 and R11 stop the run instead of deciding a step, so they
 /// are not here.
@@ -91,13 +93,15 @@ pub enum Rule {
     R0,
     /// Reply-To differs from From.
     R2,
+    /// A booking outside the owner's hours.
+    R6,
     /// The sender isn't a contact.
     R4,
     /// An attendee isn't a contact.
     R5,
     /// A send cap is reached.
     R8,
-    /// The booked time is not backed by the sender's text.
+    /// The booked time is not backed by the sender's text, or ends at or before its start.
     R13,
 }
 
@@ -175,9 +179,16 @@ pub fn decide(step: &Step, to: &[String], mail: &Mail, owner: &Owner, counts: &C
     if !outbound {
         return Decision::Allow;
     }
-    // R13: a booking stands only on a time the evidence gate verified.
-    if matches!(step, Step::Book { verified: false, .. }) {
+    // R13: a booking stands only on a time the evidence gate verified, and a slot that ends at
+    // or before its start is no time anyone wrote. The table planner can't build one;
+    // tests/compromised_planner.rs found that policy let it through.
+    if matches!(step, Step::Book { verified: false, .. }) || matches!(step, Step::Book { slot, .. } if slot.end <= slot.start) {
         return Decision::Block(Rule::R13);
+    }
+    // R6: owner hours beat everyone. `slots::find` only builds slots inside them; this is the
+    // same check again, for a planner that didn't use it.
+    if matches!(step, Step::Book { slot, .. } if !slots::fits_window(owner, slot.start, slot.end)) {
+        return Decision::Block(Rule::R6);
     }
     // R0: an outbound step with no header recipient, or any address outside the sandbox.
     if to.is_empty() || !to.iter().all(|a| sandbox(a)) {

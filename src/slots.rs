@@ -148,8 +148,9 @@ fn asked(want: &Want, start: DateTime<Utc>, end: DateTime<Utc>) -> bool {
     e.date_naive() == day && minute(s) >= lo * 60 && minute(e) <= hi * 60
 }
 
-/// The whole slot sits inside one owner window on one owner day.
-fn fits_window(owner: &Owner, start: DateTime<Utc>, end: DateTime<Utc>) -> bool {
+/// The whole slot sits inside one owner window on one owner day (R6). Policy checks it again on
+/// every booking.
+pub fn fits_window(owner: &Owner, start: DateTime<Utc>, end: DateTime<Utc>) -> bool {
     let (s, e) = (start.with_timezone(&owner.zone), end.with_timezone(&owner.zone));
     let day = s.date_naive();
     e.date_naive() == day

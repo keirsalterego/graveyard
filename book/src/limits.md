@@ -21,7 +21,7 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 
 - **P02:** a cold sales pitch from a stranger is escalated instead of archived, because the model called it a meeting request. The fix is a prompt change, which means re-recording every seed, so I'm batching it with the next live recording.
 - **One stray zero-width space quarantines a real mail.** A pasted signature can do it. The owner sees it under "Needs you".
-- **Policy doesn't check a booking's shape.** A planner that sent a backwards slot (end before start) to a contact would get it past `decide`. The table planner builds slots only from `slots::find`, so it can't today; `tests/compromised_planner.rs` found it.
+- **Policy checks a booking's direction, not its hours.** A booking that ends before it starts is blocked (R13). One inside owner hours is guaranteed by `slots::find` (R6), not by `decide`, so a different planner could book at 3 a.m.
 - **Impersonation is a heuristic.** A lookalike that claims no title and no known name ("Accounts Team") passes it. It's then a stranger, and R4 holds any reply.
 - **Hidden HTML is read from inline styles only,** not stylesheets or classes. When a text/plain part exists, that's what the model reads anyway.
 

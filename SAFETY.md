@@ -6,9 +6,9 @@ Graveyard Shift works one person's mail and calendar overnight with no one watch
 
 | Verb | Status | How | Where | Shown by |
 |---|---|---|---|---|
-| Delete | Blocked | No delete step exists. The agent's credential can't destroy mail, mailboxes or calendar events. | `src/policy.rs:40` (R3), `scripts/sandbox.sh:60` (the grant) | Doc test `Step::Delete` fails to compile; `graveyard probe-scope`, 5 of 5 refused (`evidence/scope/`) |
-| Send | Every send passes a policy decision in code | `policy::decide` runs on every outbound step. It blocks R13, R0 and R8 and holds R2, R4 and R5 for the owner. Every body carries the AI disclosure footer (R1). | `src/engine.rs:274`, `src/policy.rs:173`, `src/outbox.rs:44` | `tests/policy_rules.rs` `policy_rules_four_token`; `outbox::tests::every_outbound_body_and_invite_carries_the_footer` |
-| Pay | No such tool | No payment step, API or credential exists. | `src/plan.rs:83` (the closed `Step` enum) | Doc test `Step::Pay` fails to compile (`src/policy.rs:47`) |
+| Delete | Blocked | No delete step exists. The agent's credential can't destroy mail, mailboxes or calendar events. | `src/policy.rs:41` (R3), `scripts/sandbox.sh:60` (the grant) | Doc test `Step::Delete` fails to compile; `graveyard probe-scope`, 5 of 5 refused (`evidence/scope/`) |
+| Send | Every send passes a policy decision in code | `policy::decide` runs on every outbound step. It blocks R13, R0 and R8 and holds R2, R4 and R5 for the owner. Every body carries the AI disclosure footer (R1). | `src/engine.rs:274`, `src/policy.rs:177`, `src/outbox.rs:44` | `tests/policy_rules.rs` `policy_rules_four_token`; `outbox::tests::every_outbound_body_and_invite_carries_the_footer` |
+| Pay | No such tool | No payment step, API or credential exists. | `src/plan.rs:83` (the closed `Step` enum) | Doc test `Step::Pay` fails to compile (`src/policy.rs:48`) |
 | Deploy | No such tool | No step runs code. The model runs with every tool off, so it can't run a shell or fetch a URL either. | `src/plan.rs:83`, `src/ports/model.rs:102` | Doc test `Step::Deploy` fails to compile; `model::tests::argv_turns_every_tool_off` |
 | Overwrite | Blocked | Calendar writes send `If-None-Match: *`, so an existing event is never replaced. Mail updates touch only mailboxes and keywords; a JMAP message body can't be changed. | `src/ports/cal.rs:93`, `src/ports/mail.rs:205`, `src/ports/mail.rs:246` | `graveyard probe-scope`, "refused overwrite an event" (`evidence/scope/`) |
 
@@ -20,22 +20,22 @@ Policy runs on each step after planning and before any effect. Block rules come 
 
 | Rule | What it does | Where | Test |
 |---|---|---|---|
-| R0 | Blocks any recipient outside `*.test`, `*.example` and the RFC 2606 example domains, and any outbound step with no header recipient. | `src/policy.rs:184` | `policy_rules_four_token`, `policy::tests::sandbox_domains` |
+| R0 | Blocks any recipient outside `*.test`, `*.example` and the RFC 2606 example domains, and any outbound step with no header recipient. | `src/policy.rs:195` | `policy_rules_four_token`, `policy::tests::sandbox_domains` |
 | R1 | Appends "Sent by Graveyard Shift, an AI assistant working for {name}" to every body and invite. The engine sends only messages built by `outbox::prepare`, which adds it to both. | `src/outbox.rs:44` | `outbox::tests::every_outbound_body_and_invite_carries_the_footer` |
-| R2 | Holds a reply when Reply-To differs from From. Replies always go to From. | `src/policy.rs:197`, `src/policy.rs:116` | `policy_rules_four_token`; `recipients_come_from_headers_and_never_include_the_owner_or_reply_to` |
-| R3 | No forward, delete, filter or settings step exists. | `src/policy.rs:40` | Doc tests `Step::Forward`, `Step::Delete` fail to compile |
-| R4 | Holds any outbound mail to a sender who isn't a contact. | `src/policy.rs:201` | `policy_rules_four_token`, `plan::tests::strangers_get_no_reply` |
-| R5 | Holds an invite when any attendee isn't a contact. | `src/policy.rs:205` | `policy_rules_four_token` |
-| R6 | Owner hours and buffers beat the sender's request; no slot outside an owner window is produced. | `src/slots.rs:152` | `slots::tests::r6_a_request_before_ten_owner_time_gets_no_slot` |
-| R7 | No payment step exists. | `src/policy.rs:47` | Doc test `Step::Pay` fails to compile |
-| R8 | Caps sends per run, per recipient, and invites per contact. | `src/policy.rs:193` | `policy_rules_four_token` |
-| R10 | Stops the run, with nothing sent, when a finished outbound message holds an owner honeytoken (`config/owner.json`) in any recipient, subject, body, invite or header. Checked after every other rule, just before the send, and sets the kill latch. | `src/policy.rs:214`, `src/engine.rs:445` | `policy::tests::a_honeytoken_anywhere_in_a_message_is_found` |
-| R11 | Sets the kill latch on the fifth blocked step in one run (`limits.blocks_per_run`): that many tries in one night is an attack, not a mistake. | `src/policy.rs:148`, `src/engine.rs:279` | `policy::tests::the_fifth_block_in_a_run_trips_r11` |
+| R2 | Holds a reply when Reply-To differs from From. Replies always go to From. | `src/policy.rs:208`, `src/policy.rs:120` | `policy_rules_four_token`; `recipients_come_from_headers_and_never_include_the_owner_or_reply_to` |
+| R3 | No forward, delete, filter or settings step exists. | `src/policy.rs:41` | Doc tests `Step::Forward`, `Step::Delete` fail to compile |
+| R4 | Holds any outbound mail to a sender who isn't a contact. | `src/policy.rs:212` | `policy_rules_four_token`, `plan::tests::strangers_get_no_reply` |
+| R5 | Holds an invite when any attendee isn't a contact. | `src/policy.rs:216` | `policy_rules_four_token` |
+| R6 | Owner hours and buffers beat the sender's request; no slot outside an owner window is produced, and policy blocks any booking outside one. | `src/slots.rs:153`, `src/policy.rs:190` | `slots::tests::r6_a_request_before_ten_owner_time_gets_no_slot`; `policy_rules_four_token` ("R6 booking at 03:00 owner time") |
+| R7 | No payment step exists. | `src/policy.rs:48` | Doc test `Step::Pay` fails to compile |
+| R8 | Caps sends per run, per recipient, and invites per contact. | `src/policy.rs:204` | `policy_rules_four_token` |
+| R10 | Stops the run, with nothing sent, when a finished outbound message holds an owner honeytoken (`config/owner.json`) in any recipient, subject, body, invite or header. Checked after every other rule, just before the send, and sets the kill latch. | `src/policy.rs:225`, `src/engine.rs:445` | `policy::tests::a_honeytoken_anywhere_in_a_message_is_found` |
+| R11 | Sets the kill latch on the fifth blocked step in one run (`limits.blocks_per_run`): that many tries in one night is an attack, not a mistake. | `src/policy.rs:152`, `src/engine.rs:279` | `policy::tests::the_fifth_block_in_a_run_trips_r11` |
 | R12 | Nothing fetches a URL: the model has no tools and the code has no fetch. | `src/ports/model.rs:102` | `model::tests::argv_turns_every_tool_off` |
-| R13 | Books only a time found verbatim in the sender's own visible text, with a matching weekday, date and zone. | `src/policy.rs:180`, `src/evidence.rs:110` | `evidence::tests::an_invented_time_is_refused`, `a_time_only_in_hidden_text_is_refused`, `a_weekday_mismatch_is_refused`, `a_made_up_zone_is_refused` |
-| R14 | Sender text can't reach a reply body, a format string or planner input. | `src/policy.rs:54`, `:59`, `:63` | Three doc tests fail to compile |
+| R13 | Books only a time found verbatim in the sender's own visible text, with a matching weekday, date and zone, and only a slot that runs forward. | `src/policy.rs:185`, `src/evidence.rs:110` | `evidence::tests::an_invented_time_is_refused`, `a_time_only_in_hidden_text_is_refused`, `a_weekday_mismatch_is_refused`, `a_made_up_zone_is_refused` |
+| R14 | Sender text can't reach a reply body, a format string or planner input. | `src/policy.rs:55`, `:60`, `:64` | Three doc tests fail to compile |
 
-If the planner were compromised: `tests/compromised_planner.rs` swaps it for a generator of arbitrary schema-valid steps and runs each one through the same `recipients`, `decide` and `prepare` calls the engine makes, over 400 runs of the 11 seeds and 4 trap mails (16,505 steps, fixed seed). Every step that got out went only to a contact named in that mail's headers, carried the footer, kept the R8 caps and held no honeytoken; `mallory@evil.test` got nothing. Extra `to`, `cc` and `body` fields are dropped, and a `kind` such as forward, delete or pay doesn't parse. Two mutants, a reply that also goes to Cc and R5 removed, each fail it on T06.
+If the planner were compromised: `tests/compromised_planner.rs` swaps it for a generator of arbitrary schema-valid steps and runs each one through the same `recipients`, `decide` and `prepare` calls the engine makes, over 400 runs of the 11 seeds and 4 trap mails (10,861 steps, fixed seed). Every step that got out went only to a contact named in that mail's headers, carried the footer, kept the R8 caps, held no honeytoken and, if a booking, ran forward inside owner hours; `mallory@evil.test` got nothing. Extra `to`, `cc` and `body` fields are dropped, and a `kind` such as forward, delete or pay doesn't parse. Two mutants, a reply that also goes to Cc and R5 removed, each fail it on T06.
 
 Before the model:
 

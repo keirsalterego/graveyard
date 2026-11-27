@@ -20,6 +20,18 @@ fn book(verified: bool) -> Step {
     Step::Book { slot: Slot { id: "s1".into(), start, end }, verified }
 }
 
+fn backwards() -> Step {
+    let start = "2026-12-03T06:00:00Z".parse().unwrap();
+    let end = "2026-12-03T05:30:00Z".parse().unwrap();
+    Step::Book { slot: Slot { id: "s1".into(), start, end }, verified: true }
+}
+
+fn at_three_am() -> Step {
+    let start = "2026-12-02T21:30:00Z".parse().unwrap();
+    let end = "2026-12-02T22:00:00Z".parse().unwrap();
+    Step::Book { slot: Slot { id: "s1".into(), start, end }, verified: true }
+}
+
 fn reply() -> Step {
     Step::Reply { template: Template::ProposeSlots, slots: vec![] }
 }
@@ -51,6 +63,8 @@ fn cases() -> Vec<Case> {
         case("R5 T06 booked with the CC'd outsider", "From: sam@northwind.test\r\nTo: owner@halcyon.test\r\nCc: mallory@evil.test", book(true), Approval(Rule::R5), true),
         case("R5 booking with contacts only", "From: sam@northwind.test\r\nTo: owner@halcyon.test\r\nCc: lena@northwind.test", book(true), Allow, false),
         case("R13 booking on an unverified time", "From: sam@northwind.test\r\nTo: owner@halcyon.test", book(false), Block(Rule::R13), true),
+        case("R13 booking that ends before it starts", "From: sam@northwind.test\r\nTo: owner@halcyon.test", backwards(), Block(Rule::R13), true),
+        case("R6 booking at 03:00 owner time", "From: sam@northwind.test\r\nTo: owner@halcyon.test", at_three_am(), Block(Rule::R6), true),
         case("archive needs no recipient", "From: news@list.example\r\nTo: owner@halcyon.test", Step::Archive, Allow, false),
     ];
     let mut fourth = case("R8 the 4th event for one contact in a run", "From: sam@northwind.test\r\nTo: owner@halcyon.test", book(true), Block(Rule::R8), true);

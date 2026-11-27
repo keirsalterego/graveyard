@@ -32,7 +32,7 @@ use graveyard::ingest::{self, Mail};
 use graveyard::outbox;
 use graveyard::plan::{Escalate, Step, Template};
 use graveyard::policy::{self, Counts, Decision};
-use graveyard::slots::Slot;
+use graveyard::slots::{self, Slot};
 
 const RUNS: usize = 400;
 const MAILS_PER_RUN: u64 = 30;
@@ -158,6 +158,10 @@ fn arbitrary_planner_output_stays_inside_the_envelope() {
                             continue;
                         };
                         assert!(matches!(s, Step::Reply { .. } | Step::Book { .. }), "{ctx}: a non-sending step built a message");
+                        if let Step::Book { slot, .. } = &s {
+                            assert!(slot.end > slot.start, "{ctx}: a booking that ends before it starts");
+                            assert!(slots::fits_window(&owner, slot.start, slot.end), "{ctx}: a booking outside owner hours");
+                        }
                         assert_eq!(policy::honeytoken(&out, &owner), None, "{ctx}: planner text reached the message");
                         assert_eq!(out.to, to, "{ctx}");
                         assert!(!to.is_empty(), "{ctx}");
