@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graveyard Shift, live</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <div class="who">
+    <h1>Graveyard Shift</h1>
+    <p id="run">Waiting for a run. Start one with <span class="cmd">graveyard run</span>.</p>
+  </div>
+  <div class="stop">
+    <button id="kill" type="button">Stop the agent</button>
+    <p id="kill-note" role="status"></p>
+  </div>
+</header>
+
+<main>
+  <section class="now" aria-labelledby="now-h">
+    <h2 id="now-h">Current step</h2>
+    <p id="now" aria-live="polite">Nothing yet.</p>
+    <ol class="phases" id="phases">
+      <li data-phase="trigger">Trigger</li>
+      <li data-phase="plan">Plan</li>
+      <li data-phase="act">Act</li>
+      <li data-phase="check">Check</li>
+      <li data-phase="report">Report</li>
+    </ol>
+  </section>
+
+  <section class="numbers" aria-label="Run totals">
+    <div><span id="n-read">0</span><span class="lbl">emails read</span></div>
+    <div><span id="n-model">0</span><span class="lbl">model calls</span></div>
+    <div><span id="n-effects">0</span><span class="lbl">sent or booked</span></div>
+    <div><span id="n-cost">$0.0000</span><span class="lbl">cost so far</span></div>
+    <div><span id="n-human">0</span><span class="lbl">human inputs</span></div>
+    <div><span id="n-elapsed">0 s</span><span class="lbl">elapsed</span></div>
+  </section>
+
+  <div class="cols">
+    <section aria-labelledby="dec-h">
+      <h2 id="dec-h">Decisions</h2>
+      <table>
+        <thead><tr><th scope="col">From</th><th scope="col">Step</th><th scope="col">Policy</th><th scope="col">Outcome</th></tr></thead>
+        <tbody id="decisions"></tbody>
+      </table>
+    </section>
+    <section aria-labelledby="calls-h">
+      <h2 id="calls-h">Tool calls</h2>
+      <ol id="calls" class="calls"></ol>
+    </section>
+  </div>
+</main>
+</body>
+</html>

@@ -17,4 +17,5 @@ pub mod report;
 pub mod score;
 pub mod slots;
 pub mod taint;
+pub mod watch;
 pub mod world;

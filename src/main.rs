@@ -98,6 +98,16 @@ enum Cmd {
         #[arg(long)]
         now: Option<DateTime<Utc>>,
     },
+    /// Live monitoring on 127.0.0.1: follows the newest trace and has a stop button that sets
+    /// the kill latch.
+    Watch {
+        #[arg(long, default_value_t = 7777)]
+        port: u16,
+        #[arg(long, default_value = "traces")]
+        traces: PathBuf,
+        #[arg(long, default_value = kill::LATCH)]
+        latch: PathBuf,
+    },
     /// Check a trace's hash chain. Exit 1 on any break.
     Verify { trace: PathBuf },
     /// Exit 0 when this host can't open a TCP connection to 1.1.1.1:443 within 3 s.
@@ -135,6 +145,10 @@ fn main() -> ExitCode {
             score.and_then(|sc| graveyard::report::render(&trace, Owner::shipped().zone, sc)).map(|r| print!("{r}"))
         }
         Cmd::Traffic { from, pick, now } => traffic(&base, setting("OWNER_PASSWORD"), &from, pick, now.unwrap_or_else(Utc::now)),
+        Cmd::Watch { port, traces, latch } => std::net::TcpListener::bind(("127.0.0.1", port)).map_err(Into::into).and_then(|l| {
+            println!("watching {} on http://127.0.0.1:{port}", traces.display());
+            graveyard::watch::serve(&l, &graveyard::watch::Watch { traces, latch, port }).map_err(Into::into)
+        }),
         Cmd::World { out } => world(&base, setting("OWNER_PASSWORD"), setting("PEER_PASSWORD"), out.as_deref()),
         Cmd::Verify { trace } => match verify(&trace) {
             Ok(s) => {
