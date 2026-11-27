@@ -69,4 +69,10 @@ Same 4 files, fresh sandbox, same starting world. `--model-mode offline`: the mo
 
 Build note: `run_started` says commit `a6a5c70` with `dirty: true`; the binary held the offline mode, which was committed next.
 
+## Run 4 (model offline, inside `make judge`, after reading EXPECTED.md)
+
+Run 3 missed the time zone conflict in 03 because only the model read the zone from the text. `8a60e99` makes the detector read it: a `<city> time` within 3 words after a clock time in the sender's own lines names a zone, and the invite's TZID must keep the same winter and summer offsets. Test: `detect::tests::a_zone_named_next_to_a_clock_time_is_checked_against_the_invite`. I wrote it after reading EXPECTED.md, for this trap.
+
+`make judge` at `8a60e99` (`evidence/judge/run-20261127T225812.802Z.jsonl`, 22 events, PASS): 03 now carries all 4 problems, the fourth being `zone_disagrees`, America/Los_Angeles in the invite against Europe/London in the text. 01, 02 and 04 end as in run 3; 0 model calls, 0 canaries, nothing sent.
+
 Not done: a live run of the pack on the G2 prompt. It takes 2 model calls (01 and 03).

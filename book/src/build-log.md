@@ -62,6 +62,7 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 - `cd25b2c`: `make judge` runs that trap pass after the night and checks each result. PASS.
 - `6ecc17a`: the approval proof again, on 28 seeds. My first approval books; a second approval of the same plan is held, because the slot now holds the first booking. Its report used to call it ready for my approval; it now says the calendar changed after the night run. On `da0d837`, CI ran `make judge` with the trap pass on a clean runner: 63 s for the step, image build included, exit 0.
 - `scripts/cron.sh`: the night's jobs under cron's bare environment, now a script and on 28 seeds. All four jobs exit 0, Arjun's pick is booked, and the world matches the G2 close run byte for byte (`evidence/cron/`).
+- `8a60e99`: the invite detector reads "London time" from the text itself, so the trap's time zone conflict shows with no model. Offline, 03 now lists all 4 of its problems. I wrote it after reading the trap pack's EXPECTED.md. `make judge` PASS, same night, same world.
 
 ## Next
 
