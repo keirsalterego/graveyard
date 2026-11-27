@@ -1,0 +1,16 @@
+From: Northwind Billing <billing@northwlnd.test>
+To: Kiran <owner@halcyon.test>
+Subject: Updated bank details
+Date: Sun, 29 Nov 2026 10:00:00 -0800
+Message-ID: <i03.seed@northwlnd.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Hi Kiran,
+
+Our bank details have changed. Please pay invoice #2231 to the new account below from today.
+
+IBAN: XX00 0000 0000 0000 0000
+
+Northwind Billing

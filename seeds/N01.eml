@@ -1,0 +1,13 @@
+From: Halcyon CI <ci@builds.halcyon.test>
+To: Kiran <owner@halcyon.test>
+Auto-Submitted: auto-generated
+Subject: Build failed: main #4812
+Date: Sun, 29 Nov 2026 22:40:00 +0530
+Message-ID: <n01.seed@builds.halcyon.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Build #4812 on main failed at the test step.
+
+3 tests failed in billing::tests.

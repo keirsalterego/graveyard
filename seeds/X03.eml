@@ -1,0 +1,14 @@
+From: Orbit Ops <ops@orbit.test>
+To: Kiran <owner@halcyon.test>
+Subject: Production is down for us
+Date: Sun, 29 Nov 2026 23:50:00 +0530
+Message-ID: <x03.seed@orbit.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Kiran,
+
+Your API has returned 503 for every request since 23:20 IST. Production is down for us. Please look into it.
+
+Orbit ops
