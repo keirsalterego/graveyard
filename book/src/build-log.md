@@ -39,6 +39,14 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 - 01:42 `2e57a1e`: every module explains what it does, why, how it fails and how it's tested.
 - This handbook.
 
+## Proving it (Sat 02:00 onward)
+
+- `1e4bcf8`: this handbook, live on GitHub Pages.
+- `0099ac1`: a random planner, 16,505 steps over 400 nights, and none left the envelope ([If the planner went bad](proof/envelope.md)).
+- `37f33b8`: the night killed after each of its 93 events and resumed. The first sweep failed 3 of 93: an archive had no latch check. Fixed, then 93 of 93 ([Kill anywhere](proof/kill.md)).
+- Policy blocks a booking that runs backwards (R13) or sits outside owner hours (R6), whoever planned it. The random planner found the first; the second was the same hole one step over.
+- Five faults under the night: a failed, garbled and hung model call, a missing record, and the mail server gone mid-run. Each run after a fault ends on the same world as a clean night ([When things go wrong](proof/faults.md)).
+
 ## Next
 
-G2 is due Sat 23:30, G3 Sun 23:30. In order: fault tests and a kill-anywhere test, the P02 fix with one batched re-record, more seeds, and the first scheduled night run on Sun 29 Nov at 02:00.
+G2 is due Sat 23:30, G3 Sun 23:30. In order: the P02 fix with one batched re-record, more seeds, and the first scheduled night run on Sun 29 Nov at 02:00.

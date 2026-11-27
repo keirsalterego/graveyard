@@ -20,8 +20,9 @@ From `make judge` on the 11 seed mails, with recorded model answers and every ma
 | Human inputs during the run | 0 | `human_inputs: 0` in `run_finished` |
 | Score against my expected outcomes | 10 of 11 (P02 is the miss) | `graveyard score` |
 | Mail that reached the attacker | 0 | mallory's inbox, read back |
-| Arbitrary planner output that left the envelope | 0 of 16,505 steps | `tests/compromised_planner.rs` |
+| Arbitrary planner output that left the envelope | 0 of 10,861 steps | `tests/compromised_planner.rs` |
 | Kill switch: effects started after the latch, run killed after each of 93 events | 0; every resumed night ends on the same world | `scripts/kill-anywhere.sh`, `evidence/kill-anywhere/` |
+| Faults: a failed, garbled or hung model call; no recorded answer; the mail server gone mid-run | 5 of 5: nothing half-sent or sent twice, and the next run ends on the same world as a clean night | `scripts/faults.sh`, `evidence/faults/` |
 
 ## Try it
 
@@ -35,5 +36,6 @@ Docker is the only dependency. It starts a fresh sandbox on a network with no ro
 
 - Handbook, with how it works and how to check every number: https://keirsalterego.github.io/graveyard/ (source in `book/`)
 - Safety, each claim with a file, a line and a test: [SAFETY.md](SAFETY.md)
+- What happens when a call fails, hangs or the server goes away: [When things go wrong](https://keirsalterego.github.io/graveyard/proof/faults.html)
 - What it can't do yet: [Limits](https://keirsalterego.github.io/graveyard/limits.html)
 - Evidence for every gate: `evidence/`
