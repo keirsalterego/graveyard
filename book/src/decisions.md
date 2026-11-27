@@ -82,5 +82,4 @@ From the pre-kickoff plan, so the core could be finished and proven:
 
 - A model planner (the table covers the seeds).
 - Kill levels L2 (a hard stop from outside the process) and L3 (revoking the app password). L1, the latch, is in.
-- R9, a budget cap per run.
 - Password rotation, OTLP export, and Prompt Guard 2 as a second injection check.

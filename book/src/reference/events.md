@@ -31,7 +31,8 @@ Every line of a trace has the same envelope:
 | `checked` | check | `email_id`, `ok`, and `detail`: what was read back (`in_sent`, `event_found`, `attendees_match`, `archived`) |
 | `outcome` | report | `email_id`, `message_id`, `outcome`, and `error` for `ERROR` |
 | `killed` | any | where the run stopped, or the rule (R10, R11) that stopped it |
-| `run_finished` | report | `tally` (`read`, `model_calls`, `effects`, `checks_failed`, `errors`, `killed`), `error`, `human_inputs` |
+| `budget_reached` | report | R9: `before_email`, `left` in the inbox, `spent_usd`, `largest_call_usd`, `usd_per_run` |
+| `run_finished` | report | `tally` (`read`, `model_calls`, `effects`, `checks_failed`, `errors`, `killed`, `budget_reached`), `error`, `human_inputs` |
 
 ## Outcomes
 

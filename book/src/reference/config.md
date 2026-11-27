@@ -20,6 +20,7 @@ The owner's settings live in `config/owner.json`. The run records its SHA-256 in
 | `limits.sends_per_recipient` | R8: sends to one address per run | policy |
 | `limits.events_per_contact` | R8: invites to one contact per run | policy |
 | `limits.blocks_per_run` | R11: this many blocked steps sets the kill latch | policy, engine |
+| `limits.usd_per_run` | R9: the run starts no new mail once one more live call could reach this many dollars ($0.05) | policy, engine |
 | `honeytokens` | prefixes that must never leave in any message. One in a finished outbound message stops the run (R10) | policy, engine |
 
 ## Environment

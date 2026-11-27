@@ -1,0 +1,11 @@
+ok   stopped run exit: 1
+ok   budget_reached events: 1
+ok   live calls before the stop: 4
+ok   live spend, $: 0.0480 of 0.05
+ok   mails read / with an outcome: 4 / 4
+ok   left for the next run: 7
+ok   next run exit: 0
+ok   next run read: 7
+ok   next run errors: 0
+ok   sends on the server / committed: 6 / 6
+ok   world after both runs: same as a clean night

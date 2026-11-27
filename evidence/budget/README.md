@@ -1,0 +1,52 @@
+## The budget stop (R9)
+
+A night has a dollar cap: `limits.usd_per_run` in `config/owner.json`, $0.05. Before each mail the run asks whether one more model call like the dearest one so far would reach it. If so, it logs `budget_reached`, starts nothing new, writes the report and exits 1. The mails it didn't start stay in the inbox for the next run. Only live calls count; a recorded answer costs nothing now.
+
+```
+scripts/budget.sh
+```
+
+A real Haiku call costs $0.0005 to $0.0011 (the 13 records in `fixtures/model/`), so 11 mails would never reach $0.05. To make the cap bite, the run uses `--model-mode fill` with an empty records folder, and the `claude` first on PATH is a stand-in. It works out each request's digest the way `Request::digest` does, answers with the recorded answer for that digest, and reports a cost of $0.012. The real model is never called. The trace says `"mode": "live"` for these four calls, because to the agent they were live.
+
+Sat Nov 28 2026, 02:54 IST, commit `fa6db62`, `"dirty": false`.
+
+### Result
+
+```
+ok   stopped run exit: 1
+ok   budget_reached events: 1
+ok   live calls before the stop: 4
+ok   live spend, $: 0.0480 of 0.05
+ok   mails read / with an outcome: 4 / 4
+ok   left for the next run: 7
+ok   next run exit: 0
+ok   next run read: 7
+ok   next run errors: 0
+ok   sends on the server / committed: 6 / 6
+ok   world after both runs: same as a clean night
+```
+
+After three calls the run had spent $0.036, and $0.036 + $0.012 is under the cap, so it started M04. After four it had spent $0.048, and a fifth call would make $0.060, so it stopped before M07:
+
+```json
+{"before_email":"uaaaaaf","largest_call_usd":0.012,"left":7,"spent_usd":0.048,"usd_per_run":0.05}
+```
+
+| Run | Mails | Outcomes |
+|---|---|---|
+| `stopped.jsonl` | M01, M02, M03, M04 | BOOK, BOOK, BOOK, REPLY |
+| `next.jsonl` | M07, N02, P02, R04, T02, T06, T07 | BOOK, ARCHIVE, ESCALATE, REPLY, QUARANTINE, APPROVAL, APPROVAL |
+
+The second run answered from records and spent nothing. After both, the world (Sent, the calendar, every mailbox, mallory's inbox) has the same digest as a night with no cap: `3e02fb6d87cc5c153f3e54c8493595a46ef32a53d970e2877a58a0d4ea8ac10c`.
+
+### What it doesn't show
+
+- **One call that costs more than every call before it** can still pass the cap: the guess for the next call is the dearest one so far, and the first call of a run has no guess. The recorded Haiku calls differ by $0.0005 at most, so with real calls the overshoot would be under $0.001.
+- **A cap per mail.** There is one call per mail, so the run cap is the only one.
+- **Real money.** The four "live" calls were the stand-in. At G1's $0.0069 for 9 calls, a real night would stop after about 65 calls.
+
+### Files
+
+- `stopped.jsonl`, `stopped.log`: the night the cap stopped.
+- `next.jsonl`: the run after it, on recorded answers.
+- `results.txt`: the checks above.

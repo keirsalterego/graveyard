@@ -30,6 +30,14 @@ Two more rules stop the whole run, not just one step:
 
 Both set the kill latch. A honeytoken in an outbound message means something read the owner's secrets and is trying to send them out. Five blocks in one night is an attack, not a mistake.
 
+One more stops the night without the latch, because spending is not an attack:
+
+| Rule | Trigger | Where |
+|---|---|---|
+| R9 | one more model call, priced like the dearest so far, would reach `limits.usd_per_run` ($0.05) | checked in `engine::run` before each mail |
+
+The mails it didn't start stay in the inbox, and the next run picks them up. Only live calls count. `scripts/budget.sh` shows it stop at $0.048 after 4 calls ([When things go wrong](../proof/faults.md)).
+
 ## Recipients come from headers
 
 No step carries an address. `policy::recipients` reads them from the mail:

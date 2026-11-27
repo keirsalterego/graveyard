@@ -75,7 +75,7 @@ Every command takes `--jmap <URL>`. The default is `GRAVEYARD_JMAP_URL`, then th
 
 ## Exit codes
 
-0 on success. 1 on any error, a failed check (`verify`, `score --min`, `probe-scope`, `probe-egress`), or a set latch at the start of `run` or `approve`. 2 on a usage error (a bad flag).
+0 on success. 1 on any error, a failed check (`verify`, `score --min`, `probe-scope`, `probe-egress`), a set latch at the start of `run` or `approve`, a `run` with any mail ending ERROR or a failed readback, or a `run` that R9 stopped at its budget. 2 on a usage error (a bad flag).
 
 ## Make targets
 
