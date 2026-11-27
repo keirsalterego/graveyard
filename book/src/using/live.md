@@ -57,7 +57,7 @@ Two rules set the latch on their own: R10, when a finished outbound message hold
 
 ## The morning
 
-Each run writes `reports/<run_id>.md`, built from the trace alone. It opens with the counts, then "Needs you" (held, escalated and quarantined mail, each with the reason and, for a held step, the exact `graveyard approve` command), then "Done" (what changed and whether the readback confirmed it), then what each sender wrote, shown as text and never acted on.
+Each run writes `reports/<run_id>.md`, built from the trace alone. It opens with the counts, then "Needs you" (held, escalated and quarantined mail, each with the reason and, for a held step, the exact `graveyard approve` command, plus any send the server read-back didn't confirm), then "Done" (what changed, each confirmed by the read-back), then what each sender wrote, shown as text and never acted on.
 
 Rebuild it any time from a trace:
 

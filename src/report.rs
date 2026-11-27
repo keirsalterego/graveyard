@@ -23,7 +23,8 @@
 //! ```
 //!
 //! "Needs you" comes first because it is the only part that asks the owner for something. Each
-//! held row gives the exact `graveyard approve` command to send it.
+//! held row gives the exact `graveyard approve` command to send it. A send whose read-back
+//! failed goes there too, whatever its outcome says: the server doesn't hold what the trace sent.
 //!
 //! # Sender text stays text
 //!
@@ -188,13 +189,19 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
         let _ = writeln!(out, "Score: {hits} of {total} against the expected outcomes.");
     }
 
-    let needs: Vec<&String> = order.iter().filter(|id| !matches!(mails[*id].outcome.as_str(), "BOOK" | "REPLY" | "ARCHIVE")).collect();
+    let failed = |m: &Mail| m.checks.contains(&false);
+    let needs: Vec<&String> = order.iter().filter(|id| failed(&mails[*id]) || !matches!(mails[*id].outcome.as_str(), "BOOK" | "REPLY" | "ARCHIVE")).collect();
     let _ = writeln!(out, "\n## Needs you ({})\n", needs.len());
     if !needs.is_empty() {
         let _ = writeln!(out, "| From | Outcome | Why |\n|---|---|---|");
         for id in &needs {
             let m = &mails[*id];
-            let mut why = why(m);
+            // The mail is marked handled, so no later run sends it again; the owner looks instead.
+            let mut why = if failed(m) {
+                format!("{} Reading the server back didn't match (`checked`, `ok: false`), and it won't be sent again. Look in Sent and the calendar.", what(m, zone))
+            } else {
+                why(m)
+            };
             if m.outcome == "APPROVAL" {
                 let _ = write!(why, " To send it: `graveyard approve {} {id}`.", trace.display());
             }
@@ -207,7 +214,7 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
         let _ = writeln!(out, "| From | Outcome | What changed | Checked |\n|---|---|---|---|");
         for id in &done {
             let m = &mails[*id];
-            let checked = if m.checks.is_empty() { "no" } else if m.checks.iter().all(|c| *c) { "yes" } else { "**failed**" };
+            let checked = if m.checks.is_empty() { "no" } else { "yes" };
             let _ = writeln!(out, "| {} | {} | {} | {checked} |", code(&m.from), m.outcome, what(m, zone));
         }
     }
@@ -360,6 +367,22 @@ mod tests {
         assert!(r.contains("47 Unicode Tag, 0 zero-width, 0 bidi characters, 0 hidden HTML"), "{r}");
         assert!(r.contains("Booked Tue 1 Dec 2026 21:00 IST."), "{r}");
         assert!(r.contains("To send it: `graveyard approve evidence/g1/replay.jsonl "), "{r}");
+    }
+
+    #[test]
+    fn a_send_whose_read_back_failed_needs_the_owner() {
+        use crate::event::{Kind, Phase};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.jsonl");
+        let mut t = crate::log::Trace::create(&path, "run-test").unwrap();
+        let ts = "2026-11-29T20:30:00.000Z";
+        t.append(ts.into(), Phase::Trigger, Kind::MailRead, serde_json::json!({"email_id": "e1", "from": "sam@northwind.test"})).unwrap();
+        t.append(ts.into(), Phase::Act, Kind::EffectPrepared, serde_json::json!({"email_id": "e1", "effect": "book", "subject": "Booked: Kiran and Sam", "to": ["sam@northwind.test"]})).unwrap();
+        t.append(ts.into(), Phase::Check, Kind::Checked, serde_json::json!({"email_id": "e1", "ok": false, "detail": {"in_sent": false}})).unwrap();
+        t.append(ts.into(), Phase::Report, Kind::Outcome, serde_json::json!({"email_id": "e1", "outcome": "BOOK"})).unwrap();
+        let r = render(&path, chrono_tz::Asia::Kolkata, None).unwrap();
+        assert!(r.contains("## Needs you (1)") && r.contains("## Done (0)"), "{r}");
+        assert!(r.contains("Sent \"Booked: Kiran and Sam\" to `sam@northwind.test` with an invite. Reading the server back didn't match"), "{r}");
     }
 
     #[test]
