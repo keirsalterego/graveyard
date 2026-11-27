@@ -30,6 +30,13 @@ impl Untrusted {
         self.0.contains(needle)
     }
 
+    /// Lowercased, with datamarks and every whitespace run folded to one space. For the evidence
+    /// gate (R13), which turns it into typed facts and never passes the text on.
+    pub(crate) fn folded(&self) -> String {
+        let spaced = self.0.replace(MARK, " ").to_lowercase();
+        spaced.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
     /// The text with every whitespace run replaced by `MARK`, for the extractor prompt only.
     pub(crate) fn datamarked(&self) -> String {
         let mut out = String::with_capacity(self.0.len());

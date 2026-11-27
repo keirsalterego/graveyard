@@ -35,7 +35,10 @@ pub struct Extraction {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TimeRef {
+    /// First day, YYYY-MM-DD.
     pub date: String,
+    /// Last day; equal to `date` for a single day.
+    pub date_end: String,
     pub time: Option<String>,
     pub part_of_day: PartOfDay,
     pub tz: Option<String>,
@@ -207,7 +210,7 @@ mod tests {
     use serde_json::json;
 
     fn ok_output() -> Value {
-        json!({"intent": "meeting_request", "times": [{"date": "2026-12-01", "time": null,
+        json!({"intent": "meeting_request", "times": [{"date": "2026-12-01", "date_end": "2026-12-01", "time": null,
             "part_of_day": "morning", "tz": null, "tz_source": "sender_profile",
             "duration_minutes": 30, "quote": "MorningsˆmyˆtimeˆareˆfineQ"}],
             "participants_requested": ["from", "cc_3"], "needs_reply": true, "urgency": "normal",

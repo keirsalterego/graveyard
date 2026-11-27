@@ -42,6 +42,7 @@
         "additionalProperties": false,
         "required": [
           "date",
+          "date_end",
           "time",
           "part_of_day",
           "tz",
@@ -51,6 +52,9 @@
         ],
         "properties": {
           "date": {
+            "type": "string"
+          },
+          "date_end": {
             "type": "string"
           },
           "time": {

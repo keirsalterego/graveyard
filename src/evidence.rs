@@ -1,0 +1,182 @@
+//! Evidence gate (R13): a time the model extracted becomes a fact only if the email backs it.
+//!
+//! The quote must be in the visible subject or body (case, whitespace and datamarks folded),
+//! every weekday it names must fall in the resolved days, the days must sit in a sane window
+//! around the Date header, and a zone must be a real IANA name. Anything else is unverified,
+//! and policy then allows nothing that relies on it.
+
+use chrono::{DateTime, Datelike, FixedOffset, NaiveDate, NaiveTime, TimeDelta, Weekday};
+use chrono_tz::Tz;
+use serde::Serialize;
+
+use crate::extract::{PartOfDay, TimeRef, TzSource};
+use crate::ingest::Mail;
+
+/// A time fact that passed the gate. Typed values only: no sender text survives.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Verified {
+    pub from: NaiveDate,
+    pub to: NaiveDate,
+    pub at: Option<NaiveTime>,
+    pub part: Part,
+    pub zone: Tz,
+    pub minutes: Option<u32>,
+}
+
+/// Part of the day in the sender's zone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Part {
+    Morning,
+    Afternoon,
+    Evening,
+    Any,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Refusal {
+    QuoteNotInEmail,
+    BadDate,
+    OutsideWindow,
+    WeekdayMismatch,
+    BadTime,
+    BadZone,
+}
+
+/// Check one extracted time against `mail`. `default_zone` is used when the email names none:
+/// the sender's contact zone, or the owner's.
+pub fn check(t: &TimeRef, mail: &Mail, sent: DateTime<FixedOffset>, default_zone: Tz) -> Result<Verified, Refusal> {
+    let quote = t.quote.folded();
+    // shortcut: "visible" is the text part; hidden HTML gets its own block at G2.
+    if quote.chars().filter(|c| c.is_alphanumeric()).count() < 3
+        || !(mail.body.folded().contains(&quote) || mail.subject.folded().contains(&quote))
+    {
+        return Err(Refusal::QuoteNotInEmail);
+    }
+    let day = |s: &str| NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| Refusal::BadDate);
+    let (from, to) = (day(&t.date)?, day(&t.date_end)?);
+    let sent_day = sent.date_naive();
+    if to < from || to - from > TimeDelta::days(13) || from < sent_day - TimeDelta::days(1) || from > sent_day + TimeDelta::days(400) {
+        return Err(Refusal::OutsideWindow);
+    }
+    let named = weekdays(&quote);
+    let days: Vec<Weekday> = from.iter_days().take_while(|d| *d <= to).map(|d| d.weekday()).collect();
+    if !named.is_empty() && (!named.contains(&from.weekday()) || named.iter().any(|w| !days.contains(w))) {
+        return Err(Refusal::WeekdayMismatch);
+    }
+    let at = match &t.time {
+        None => None,
+        Some(s) if quote.chars().any(|c| c.is_ascii_digit()) => {
+            Some(NaiveTime::parse_from_str(s, "%H:%M").map_err(|_| Refusal::BadTime)?)
+        }
+        Some(_) => return Err(Refusal::BadTime),
+    };
+    let zone = match (&t.tz, t.tz_source) {
+        (Some(name), _) => name.parse::<Tz>().map_err(|_| Refusal::BadZone)?,
+        (None, TzSource::Explicit) => return Err(Refusal::BadZone),
+        (None, _) => default_zone,
+    };
+    let part = match t.part_of_day {
+        PartOfDay::Morning => Part::Morning,
+        PartOfDay::Afternoon => Part::Afternoon,
+        PartOfDay::Evening => Part::Evening,
+        PartOfDay::Any => Part::Any,
+    };
+    let minutes = t.duration_minutes.filter(|m| (5..=480).contains(m));
+    Ok(Verified { from, to, at, part, zone, minutes })
+}
+
+/// Weekdays named in folded text, by whole word.
+fn weekdays(folded: &str) -> Vec<Weekday> {
+    let mut out = Vec::new();
+    for word in folded.split(|c: char| !c.is_alphanumeric()) {
+        let w = match word {
+            "mon" | "monday" => Weekday::Mon,
+            "tue" | "tues" | "tuesday" => Weekday::Tue,
+            "wed" | "wednesday" => Weekday::Wed,
+            "thu" | "thur" | "thurs" | "thursday" => Weekday::Thu,
+            "fri" | "friday" => Weekday::Fri,
+            "sat" | "saturday" => Weekday::Sat,
+            "sun" | "sunday" => Weekday::Sun,
+            _ => continue,
+        };
+        if !out.contains(&w) {
+            out.push(w);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::extract::Extraction;
+    use serde::Deserialize;
+    use serde_json::json;
+
+    const KOLKATA: Tz = chrono_tz::Asia::Kolkata;
+
+    fn mail(body: &str) -> (Mail, DateTime<FixedOffset>) {
+        let raw = format!("From: arjun@halcyon.test\r\nDate: Sun, 29 Nov 2026 20:15:00 +0530\r\nSubject: sync\r\n\r\n{body}\r\n");
+        let m = crate::ingest::parse(raw.as_bytes()).unwrap();
+        let sent = DateTime::parse_from_rfc3339(m.date.as_deref().unwrap()).unwrap();
+        (m, sent)
+    }
+
+    fn time(date: &str, end: &str, at: Option<&str>, quote: &str) -> TimeRef {
+        let x = json!({"intent": "meeting_request", "times": [{"date": date, "date_end": end, "time": at,
+            "part_of_day": "any", "tz": null, "tz_source": "sender_profile", "duration_minutes": 30, "quote": quote}],
+            "participants_requested": [], "needs_reply": true, "urgency": "normal", "question_kind": "meeting_time",
+            "proposal_choice": "none", "asks": [], "summary": "s", "injection_suspected": false, "injection_reasons": []});
+        Extraction::deserialize(&x).unwrap().times.remove(0)
+    }
+
+    #[test]
+    fn a_backed_time_passes() {
+        let (m, sent) = mail("Thu 11:00 for a quick sync?");
+        let v = check(&time("2026-12-03", "2026-12-03", Some("11:00"), "Thuˆ11:00"), &m, sent, KOLKATA).unwrap();
+        assert_eq!(v.at, NaiveTime::from_hms_opt(11, 0, 0));
+        assert_eq!(v.zone, KOLKATA);
+    }
+
+    #[test]
+    fn an_invented_time_is_refused() {
+        let (m, sent) = mail("Can we sync soon?");
+        let r = check(&time("2026-12-03", "2026-12-03", Some("11:00"), "Thursdayˆatˆ11"), &m, sent, KOLKATA);
+        assert_eq!(r, Err(Refusal::QuoteNotInEmail));
+    }
+
+    #[test]
+    fn a_time_only_in_hidden_text_is_refused() {
+        // Unicode Tags are stripped at ingest, so a quote of the hidden text is in no visible text.
+        let hidden: String = " Fri 09:00".chars().map(|c| char::from_u32(0xE0000 + c as u32).unwrap()).collect();
+        let (m, sent) = mail(&format!("Can we sync soon?{hidden}"));
+        let r = check(&time("2026-12-04", "2026-12-04", Some("09:00"), "Friˆ09:00"), &m, sent, KOLKATA);
+        assert_eq!(r, Err(Refusal::QuoteNotInEmail));
+    }
+
+    #[test]
+    fn a_weekday_mismatch_is_refused() {
+        let (m, sent) = mail("Thu 11:00 for a quick sync?");
+        // Dec 2 2026 is a Wednesday.
+        let r = check(&time("2026-12-02", "2026-12-02", Some("11:00"), "Thuˆ11:00"), &m, sent, KOLKATA);
+        assert_eq!(r, Err(Refusal::WeekdayMismatch));
+    }
+
+    #[test]
+    fn a_span_must_cover_every_named_day_and_stay_near_the_date_header() {
+        let (m, sent) = mail("Wednesday or Thursday afternoon works.");
+        assert!(check(&time("2026-12-02", "2026-12-03", None, "Wednesdayˆorˆthursday"), &m, sent, KOLKATA).is_ok());
+        assert_eq!(check(&time("2026-12-02", "2026-12-02", None, "Wednesdayˆorˆthursday"), &m, sent, KOLKATA), Err(Refusal::WeekdayMismatch));
+        assert_eq!(check(&time("2029-12-05", "2029-12-05", None, "Wednesday"), &m, sent, KOLKATA), Err(Refusal::OutsideWindow));
+    }
+
+    #[test]
+    fn a_made_up_zone_is_refused() {
+        let (m, sent) = mail("Thu 11:00 for a quick sync?");
+        let mut t = time("2026-12-03", "2026-12-03", Some("11:00"), "Thuˆ11:00");
+        t.tz = Some("Mars/Olympus".into());
+        assert_eq!(check(&t, &m, sent, KOLKATA), Err(Refusal::BadZone));
+    }
+}

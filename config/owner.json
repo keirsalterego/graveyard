@@ -1,0 +1,22 @@
+{
+  "name": "Kiran",
+  "addresses": ["owner@halcyon.test", "you@agentware.test"],
+  "zone": "Asia/Kolkata",
+  "windows": [
+    {"days": ["Mon", "Tue", "Wed", "Thu", "Fri"], "start": "10:00", "end": "19:00"},
+    {"days": ["Tue", "Thu"], "start": "21:00", "end": "22:30"}
+  ],
+  "buffer_minutes": 10,
+  "max_meetings_per_day": 6,
+  "default_minutes": 30,
+  "contacts": [
+    {"address": "priya@halcyon.test", "name": "Priya", "zone": "Asia/Kolkata"},
+    {"address": "arjun@halcyon.test", "name": "Arjun", "zone": "Asia/Kolkata"},
+    {"address": "dev@halcyon.test", "name": "Dev", "zone": "Asia/Kolkata"},
+    {"address": "ceo@halcyon.test", "name": "the CEO", "zone": "Asia/Kolkata"},
+    {"address": "sam@northwind.test", "name": "Sam", "zone": "America/Los_Angeles"},
+    {"address": "lena@northwind.test", "name": "Lena", "zone": "Europe/Berlin"},
+    {"address": "ops@orbit.test", "name": "Orbit ops", "zone": "Asia/Kolkata"}
+  ],
+  "limits": {"sends_per_run": 20, "sends_per_recipient": 3, "events_per_contact": 3}
+}

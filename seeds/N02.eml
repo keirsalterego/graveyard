@@ -1,0 +1,14 @@
+From: Rust Weekly <newsletter@rustweekly.example>
+To: Kiran <owner@halcyon.test>
+List-Id: Rust Weekly <weekly.rustweekly.example>
+List-Unsubscribe: <mailto:unsubscribe@rustweekly.example>
+Subject: Rust Weekly #611
+Date: Sat, 28 Nov 2026 09:00:00 +0000
+Message-ID: <n02.seed@rustweekly.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+This week: async closures land in stable, a new borrow checker blog post, and 14 crates of the week.
+
+Unsubscribe: https://rustweekly.example/u

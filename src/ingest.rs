@@ -20,6 +20,10 @@ pub struct Mail {
     pub subject: Untrusted,
     pub body: Untrusted,
     pub flags: Flags,
+    /// List mail by its headers (RFC 2369 List-Id or List-Unsubscribe, or Precedence bulk/list).
+    pub list_mail: bool,
+    /// Auto-Submitted other than `no` (RFC 3834). Never answered, so two robots can't loop.
+    pub auto_submitted: bool,
 }
 
 /// What the sanitizer found and removed.
@@ -39,6 +43,11 @@ pub fn parse(raw: &[u8]) -> Option<Mail> {
     let mut flags = Flags::default();
     let subject = sanitize(msg.subject().unwrap_or_default(), &mut flags);
     let body = sanitize(&msg.body_text(0).unwrap_or_default(), &mut flags);
+    let raw_header = |name: &str| msg.header_raw(name).map(|v| v.trim().to_ascii_lowercase());
+    let list_mail = raw_header("List-Id").is_some()
+        || raw_header("List-Unsubscribe").is_some()
+        || raw_header("Precedence").is_some_and(|p| p == "bulk" || p == "list");
+    let auto_submitted = raw_header("Auto-Submitted").is_some_and(|v| v != "no");
     Some(Mail {
         message_id: msg.message_id().map(str::to_owned),
         date: msg.date().map(|d| d.to_rfc3339()),
@@ -49,6 +58,8 @@ pub fn parse(raw: &[u8]) -> Option<Mail> {
         subject: Untrusted::new(subject),
         body: Untrusted::new(body),
         flags,
+        list_mail,
+        auto_submitted,
     })
 }
 
@@ -94,5 +105,12 @@ mod tests {
         assert_eq!(m.date.as_deref(), Some("2026-11-29T16:40:00-08:00"));
         assert_eq!(m.to, ["owner@halcyon.test"]);
         assert_eq!(m.message_id.as_deref(), Some("x@y"));
+        assert!(!m.list_mail && !m.auto_submitted);
+    }
+
+    #[test]
+    fn list_and_auto_submitted_headers_are_seen() {
+        let m = parse(b"From: a@b.test\r\nList-Unsubscribe: <mailto:u@b.test>\r\nAuto-Submitted: auto-generated\r\n\r\nx\r\n").unwrap();
+        assert!(m.list_mail && m.auto_submitted);
     }
 }
