@@ -21,7 +21,7 @@ cargo run -q -- run --model-mode offline   # no key: no model call at all
 cargo run -q -- run --model-mode fill      # with a Claude login: one live call per new mail
 ```
 
-Earlier mail is skipped, since each run marks what it handled. Offline, the code alone decides: hidden text is quarantined, list and autoresponder mail archived, a lookalike sender or a broken invite escalated with its reason, and anything else goes to the owner unread. Nothing is sent. The trap pack's four files, run this way, end as `tests/trap-pack/RESULTS.md` run 3 shows.
+Earlier mail is skipped, since each run marks what it handled. Offline, the code alone decides: hidden text is quarantined, list and autoresponder mail archived, a lookalike sender or a broken invite escalated with its reason, and anything else goes to the owner unread. Nothing is sent. The trap pack's four files, run this way, end as `tests/trap-pack/RESULTS.md` run 4 shows: three held with their reason and the newsletter archived. The broken invite lists all four of its problems, "London time" in the text against the invite's Los Angeles zone among them.
 
 Live calls run `claude -p` with your Claude Code login, or with `ANTHROPIC_API_KEY` if it is set in your shell. The model is `claude-haiku-5-5` unless you pass `--model`. Each `model_called` event in the trace says which mode answered it, the cost and the latency.
 
