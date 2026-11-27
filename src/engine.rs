@@ -242,10 +242,13 @@ fn one(
         list_or_auto,
         warnings: vec![],
         choice: None,
+        model_offline: false,
     };
     // PLAN. Concealed, list and impersonating mail never reach the model.
     let mut facts = base(s, &mail);
-    if !concealment && !list_or_auto && impersonation.is_none() {
+    let needs_model = !concealment && !list_or_auto && impersonation.is_none();
+    facts.model_offline = needs_model && ports.model.mode() == Mode::Offline;
+    if needs_model && !facts.model_offline {
         let (x, rec, used) = extract::extract(ports.model, s.model, &mail)?;
         tally.model_calls += 1;
         if used == Mode::Live {

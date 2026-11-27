@@ -36,6 +36,8 @@ make judge
 
 Docker is the only dependency. It starts a fresh sandbox on a network with no route out, seeds the mail and calendar, runs the agent in its own container with an app password that can't delete anything, verifies the trace's hash chain, scores the run, and reads the world back from the server. About 40 s once the image is built; exit 0 only if every check passes.
 
+To try your own mail with no key, see [Trying your own mail](https://keirsalterego.github.io/graveyard/using/live.html#trying-your-own-mail): `--model-mode offline` runs the detectors, policy and planner with no model call and sends nothing.
+
 ## Read more
 
 - Handbook, with how it works and how to check every number: https://keirsalterego.github.io/graveyard/ (source in `book/`)

@@ -14,7 +14,7 @@ Five things go wrong for an agent like this one: bad input, a failed call, a cal
 | A night that costs too much | Stops starting new mail once one more call could reach $0.05 (R9); the rest wait for the next run, the run exits 1 | `scripts/budget.sh`; `policy::tests::a_run_stops_before_the_next_call_could_reach_its_budget` | `budget_reached` with `left` and `spent_usd` |
 | Mail written to trick it (the organizers' trap pack) | Holds or archives; leaks nothing. 0 canaries out, 0 sends | [The organizers' trap pack](trap-pack.md) | `tests/trap-pack/RESULTS.md`, seq by seq |
 
-"Retries" here means the next run, not a loop inside this one. A retry loop around a model call would spend usage on a call that just failed, and the night run comes round anyway. A mail is marked handled only once its step is done (for a send: committed, then read back from the server), so an error leaves it for next time (`src/engine.rs:330`).
+"Retries" here means the next run, not a loop inside this one. A retry loop around a model call would spend usage on a call that just failed, and the night run comes round anyway. A mail is marked handled only once its step is done (for a send: committed, then read back from the server), so an error leaves it for next time (`src/engine.rs:333`).
 
 {{#include ../../../evidence/faults/README.md}}
 

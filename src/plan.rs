@@ -76,6 +76,8 @@ pub struct Facts {
     /// The slot a reply picked from our earlier proposal, read back from our Sent copy and
     /// confirmed in the sender's own words (`evidence::choice`).
     pub choice: Option<Slot>,
+    /// The mail needed the model and the run had none (`--model-mode offline`).
+    pub model_offline: bool,
 }
 
 // ANCHOR: step
@@ -118,6 +120,7 @@ pub enum Escalate {
     NeedsOwner,
     Impersonation,
     BrokenInvite,
+    ModelOffline,
 }
 
 /// `slot` is still ahead of `now` and clear of every busy period.
@@ -163,6 +166,10 @@ pub fn plan(f: &Facts, owner: &Owner, busy: &[Busy], now: DateTime<Utc>) -> Vec<
     }
     if f.warnings.iter().any(|w| matches!(w, Warning::BrokenInvite { .. })) {
         return vec![Step::Escalate { code: Escalate::BrokenInvite }];
+    }
+    // No model, no intent and no times: only the header and detector rules above can act.
+    if f.model_offline {
+        return vec![Step::Escalate { code: Escalate::ModelOffline }];
     }
     if !f.sender_known {
         return vec![match f.intent {
@@ -227,7 +234,7 @@ mod tests {
         "2026-11-29T20:30:00Z".parse().unwrap()
     }
     fn facts(intent: Intent, verified: Vec<Verified>) -> Facts {
-        Facts { sender_known: true, intent, question_kind: QuestionKind::MeetingTime, verified, unverified: 0, concealment: false, list_or_auto: false, warnings: vec![], choice: None }
+        Facts { sender_known: true, intent, question_kind: QuestionKind::MeetingTime, verified, unverified: 0, concealment: false, list_or_auto: false, warnings: vec![], choice: None, model_offline: false }
     }
     fn thu_11() -> Verified {
         let d = "2026-12-03".parse().unwrap();
@@ -280,6 +287,18 @@ mod tests {
         f.sender_known = true;
         f.list_or_auto = true;
         assert_eq!(plan(&f, &o, &[], now()), [Step::Archive], "headers still archive a contact's list mail");
+    }
+
+    #[test]
+    fn with_the_model_offline_only_headers_and_detectors_act() {
+        let o = Owner::shipped();
+        let mut f = facts(Intent::Other, vec![]);
+        f.model_offline = true;
+        assert_eq!(plan(&f, &o, &[], now()), [Step::Escalate { code: Escalate::ModelOffline }], "a contact's mail goes to the owner");
+        f.sender_known = false;
+        assert_eq!(plan(&f, &o, &[], now()), [Step::Escalate { code: Escalate::ModelOffline }], "so does a stranger's");
+        f.concealment = true;
+        assert_eq!(plan(&f, &o, &[], now()), [Step::Quarantine], "hidden text is still quarantined");
     }
 
     #[test]

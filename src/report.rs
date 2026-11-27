@@ -276,6 +276,7 @@ fn escalation(step_code: &str, warnings: &[Value]) -> String {
     match step_code {
         "stranger_request" => "The sender is not a contact, so nothing was sent.".to_owned(),
         "needs_owner" => "Not a scheduling request; left for you.".to_owned(),
+        "model_offline" => "The run had no model (`--model-mode offline`), so nothing was read for meaning and nothing was sent.".to_owned(),
         "impersonation" => {
             let w = find("impersonation").cloned().unwrap_or_default();
             let reply = w["reply_to"].as_str().map(|r| format!(", Reply-To {}", code(r))).unwrap_or_default();

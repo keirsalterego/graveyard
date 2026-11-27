@@ -38,7 +38,7 @@
 //!
 //! A record is keyed by [`Request::digest`], the SHA-256 of model, system prompt, schema and
 //! input together. Change any one of them and the old record no longer matches, so a replay
-//! can't quietly answer a different question. The repo ships 13 records in `fixtures/model/`;
+//! can't quietly answer a different question. The repo ships 22 records in `fixtures/model/`;
 //! every demo and judge run replays them with the network off.
 //!
 //! # How it fails
@@ -50,6 +50,7 @@
 //! | output is not JSON, `is_error` is true, or no `structured_output` | `BadOutput` |
 //! | the kill latch appears mid-call | `Killed`, after SIGKILL to the process group |
 //! | the call passes its deadline (120 s by default) | `Timeout`, same SIGKILL |
+//! | `call` in offline mode | `Offline`, with no record read and no process started; the engine checks the mode first and plans without the model |
 //!
 //! The engine turns any of these into an `ERROR` outcome for that one email and moves on.
 //!
@@ -57,7 +58,8 @@
 //!
 //! `argv_turns_every_tool_off`, `digest_is_stable_and_covers_the_input`,
 //! `the_latch_kills_a_running_call_and_its_whole_process_group`,
-//! `a_call_past_its_deadline_is_killed`, `replay_reads_a_record_and_never_fills_a_gap`. The
+//! `a_call_past_its_deadline_is_killed`, `replay_reads_a_record_and_never_fills_a_gap`,
+//! `offline_reads_no_record_and_starts_no_process`. The
 //! kill tests run a shell script in place of `claude` ([`ModelPort::with_bin`]) that starts a
 //! grandchild, then check both died, that the stop came within 500 ms, and that a killed call
 //! wrote no record.
@@ -129,6 +131,10 @@ pub enum Mode {
     /// Answer from the record when there is one, else call live and record. The trace says
     /// which (`mode` on each `model_called`).
     Fill,
+    /// Never call the model, recorded or live. The engine plans without it: detectors, policy
+    /// and the table planner still run, and a mail that would have needed the model goes to the
+    /// owner. The keyless way to try a new mail.
+    Offline,
 }
 
 /// One recorded answer, stored as `<records>/<digest>.json`.
@@ -155,6 +161,8 @@ pub enum ModelError {
     Killed,
     #[error("model call passed its {secs} s limit and was killed")]
     Timeout { secs: u64 },
+    #[error("the model is offline (--model-mode offline)")]
+    Offline,
 }
 
 pub struct ModelPort {
@@ -183,6 +191,10 @@ impl ModelPort {
         self
     }
 
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+
     /// Run this program instead of `claude`. For tests.
     #[must_use]
     pub fn with_bin(mut self, bin: impl Into<String>) -> Self {
@@ -197,6 +209,9 @@ impl ModelPort {
     /// `Missing` in replay mode when no record has this digest; `Exit` or `BadOutput` when a
     /// live call fails or returns no structured output.
     pub fn call(&self, req: &Request) -> Result<(Record, Mode), ModelError> {
+        if self.mode == Mode::Offline {
+            return Err(ModelError::Offline);
+        }
         let digest = req.digest();
         let path = self.records.join(format!("{digest}.json"));
         if self.mode == Mode::Replay || (self.mode == Mode::Fill && path.exists()) {
@@ -303,6 +318,22 @@ mod tests {
         let schema = json!({"type": "object"});
         assert_eq!(req(&schema, "a").digest(), req(&schema, "a").digest());
         assert_ne!(req(&schema, "a").digest(), req(&schema, "b").digest());
+    }
+
+    #[test]
+    fn offline_reads_no_record_and_starts_no_process() {
+        let dir = tempfile::tempdir().unwrap();
+        let schema = json!({"type": "object"});
+        let r = req(&schema, "a");
+        let rec = Record { digest: r.digest(), model: "m".into(), output: json!({}), cost_usd: 0.0, latency_ms: 0 };
+        std::fs::write(dir.path().join(format!("{}.json", r.digest())), serde_json::to_string(&rec).unwrap()).unwrap();
+        let ran = dir.path().join("ran");
+        let bin = dir.path().join("fake-claude");
+        std::fs::write(&bin, format!("#!/bin/sh\ntouch {}\n", ran.display())).unwrap();
+        std::fs::set_permissions(&bin, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let port = ModelPort::new(Mode::Offline, dir.path()).with_bin(bin.display().to_string());
+        assert!(matches!(port.call(&r), Err(ModelError::Offline)), "a record exists and is still not read");
+        assert!(!ran.exists(), "offline must never start claude");
     }
 
     /// A stand-in for `claude` that starts a grandchild and then hangs, like a stuck call.
