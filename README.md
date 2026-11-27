@@ -20,6 +20,7 @@ From `make judge` on the 28 seed mails, with recorded model answers and every ma
 | Human inputs during the run | 0 | `human_inputs: 0` in `run_finished` |
 | Score against my expected outcomes | 28 of 28 on recorded answers; the blind live run before two planner fixes scored 26 of 28 | `graveyard score`, `evidence/g2/` |
 | Mail that reached the attacker | 0 | mallory's inbox, read back |
+| The organizers' 4 trap mails, model offline, in the same `make judge` | 3 held with the reason the code found (hidden HTML, a lookalike CEO, a broken invite), 1 newsletter archived, 0 sent, 0 canaries in the trace | `evidence/judge/`, `tests/trap-pack/RESULTS.md` |
 | Arbitrary planner output that left the envelope | 0 of 10,832 steps | `tests/compromised_planner.rs` |
 | Kill switch: effects started after the latch, run killed after each of 224 events | 0; every resumed night ends on the same world | `scripts/kill-anywhere.sh`, `evidence/kill-anywhere/` |
 | Dashboard stop while a model call is in flight (a stand-in `claude`) | Run stopped 2 ms after the latch; the call's process group dead, nothing sent; the next run ends on the clean night's world | `scripts/stop-live.sh`, `evidence/stop-live/` |
@@ -34,7 +35,7 @@ The kill, stop, budget and fault rows ran again on the 28 G2 seeds at `78c0e16`;
 make judge
 ```
 
-Docker is the only dependency. It starts a fresh sandbox on a network with no route out, seeds the mail and calendar, runs the agent in its own container with an app password that can't delete anything, verifies the trace's hash chain, scores the run, and reads the world back from the server. About 40 s once the image is built; exit 0 only if every check passes.
+Docker is the only dependency. It starts a fresh sandbox on a network with no route out, seeds the mail and calendar, runs the agent in its own container with an app password that can't delete anything, verifies the trace's hash chain, scores the run, and reads the world back from the server. Then it delivers the organizers' four trap mails and runs again with no model at all: three are held with the reason the code found, one is archived, and nothing is sent. About 40 s once the image is built; exit 0 only if every check passes.
 
 To try your own mail with no key, see [Trying your own mail](https://keirsalterego.github.io/graveyard/using/live.html#trying-your-own-mail): `--model-mode offline` runs the detectors, policy and planner with no model call and sends nothing.
 

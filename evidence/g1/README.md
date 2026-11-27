@@ -31,8 +31,10 @@ Check it yourself:
 
 ```
 cargo run -q -- verify evidence/g1/replay.jsonl           # PASS 95 events
-cargo run -q -- score evidence/g1/replay.jsonl --min 10   # score 10 of 11, exit 0
+cargo run -q -- score evidence/g1/replay.jsonl --min 10   # score 10 of 28, exit 0
 diff <(jq -S . evidence/g1/world-live.json) <(jq -S . evidence/g1/world-replay.json)   # no output
 ```
+
+The score was 10 of 11 at G1. `seeds/expected.json` now lists the 28 G2 seeds, and the 17 added later are not in this trace, so they count as misses.
 
 Not shown here: the replay ran on the host through the dev proxy, not in the internal-network container that G0 used.

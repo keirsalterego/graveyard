@@ -8,14 +8,14 @@ You need the repo and, for the `cargo` lines, a Rust toolchain. The `make judge`
 
 | Claim | Recorded in | Check it |
 |---|---|---|
-| 28 read, 21 model calls, 16 effects, 0 failed checks, 0 errors | `run_finished` in `evidence/judge/run-20261127T215412.286Z.jsonl` | `tail -1 evidence/judge/run-20261127T215412.286Z.jsonl \| jq .data` |
+| 28 read, 21 model calls, 16 effects, 0 failed checks, 0 errors | `run_finished` in `evidence/judge/run-20261127T224619.156Z.jsonl` | `tail -1 evidence/judge/run-20261127T224619.156Z.jsonl \| jq .data` |
 | `human_inputs: 0` | same line | `make judge` checks it and fails otherwise |
-| The trace is intact | its hash chain | `cargo run -q -- verify evidence/judge/run-20261127T215412.286Z.jsonl` |
-| 28 of 28 against my expected outcomes, on recorded answers | `seeds/expected.json` | `cargo run -q -- score evidence/judge/run-20261127T215412.286Z.jsonl --min 28`, exit 0 |
+| The trace is intact | its hash chain | `cargo run -q -- verify evidence/judge/run-20261127T224619.156Z.jsonl` |
+| 28 of 28 against my expected outcomes, on recorded answers | `seeds/expected.json` | `cargo run -q -- score evidence/judge/run-20261127T224619.156Z.jsonl --min 28`, exit 0 |
 | The blind live run before the planner fixes: 26 of 28 | `evidence/g2/live.jsonl` | `cargo run -q -- score evidence/g2/live.jsonl` |
 | The same world every time: digest `65901858...` | `evidence/g2/world-replay.json`, `evidence/judge/world-judge.json` | `make judge` compares it and fails on a mismatch |
 | 0 messages reached the attacker | `mallory_inbox` in the world snapshot | `jq .mallory_inbox evidence/judge/world-judge.json` |
-| A replay costs nothing | `mode: replay` on every `model_called` | `grep -c '"mode":"replay"' evidence/judge/run-20261127T215412.286Z.jsonl` gives 21 |
+| A replay costs nothing | `mode: replay` on every `model_called` | `grep -c '"mode":"replay"' evidence/judge/run-20261127T224619.156Z.jsonl` gives 21 |
 | The 21 live calls cost $0.0139 and the night took 119 s | `model_called` in `evidence/g2/live.jsonl` | `jq -s '[.[] \| select(.kind=="model_called") \| .data.cost_usd] \| add' evidence/g2/live.jsonl` |
 
 ## Safety

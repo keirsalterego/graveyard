@@ -52,6 +52,7 @@ services:
       PEER_PASSWORD: ${PEER_PASSWORD:-}
     volumes:
       - ./seeds:/work/seeds:ro
+      - ./tests/trap-pack/inbox:/work/tests/trap-pack/inbox:ro
       - ./traces:/work/traces
       - ./reports:/work/reports
     networks: [sandbox]
