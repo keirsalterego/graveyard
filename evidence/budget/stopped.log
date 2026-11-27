@@ -1,3 +1,3 @@
-/tmp/tmp.exp75U5DUe/t/run-20261127T212434.463Z.jsonl {"read":4,"model_calls":4,"effects":4,"checks_failed":0,"errors":0,"killed":false,"budget_reached":true} head=4cbeaa403cc6550928c114645a4135407b445c72c09ad07d376ddb3c056d099f
-report /tmp/tmp.exp75U5DUe/r/run-20261127T212434.463Z.md
+/tmp/tmp.VpfLPvP3xL/t/run-20261127T215601.735Z.jsonl {"read":4,"model_calls":4,"effects":2,"checks_failed":0,"errors":0,"killed":false,"budget_reached":true} head=d658de6a5045300030da337ca1535b5fdc49fe01eeace6c54b0d4def5d6891be
+report /tmp/tmp.VpfLPvP3xL/r/run-20261127T215601.735Z.md
 graveyard: stopped at the R9 budget ($0.05 per run); the rest of the inbox waits for the next run

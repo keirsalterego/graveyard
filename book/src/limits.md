@@ -20,7 +20,7 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 ## Known misses
 
 - **One stray zero-width space quarantines a real mail.** A pasted signature can do it. The owner sees it under "Needs you".
-- **R9 guesses the next call's price** from the dearest call so far, so the first call of a night, or one dearer than all before it, can pass the $0.05 cap. Real calls differ by $0.0005 at most, and no real night has reached the cap: it has only stopped a run under a stand-in priced at $0.012 a call (`evidence/budget/`).
+- **R9 guesses the next call's price** from the dearest call so far, so the first call of a night, or one dearer than all before it, can pass the $0.05 cap. The 22 recorded calls differ by $0.00042 at most, and no real night has reached the cap: it has only stopped a run under a stand-in priced at $0.012 a call (`evidence/budget/`).
 - **Policy checks a booking's shape, not its length.** It blocks one that ends before it starts (R13) or falls outside owner hours (R6). A 9-hour booking inside one long window would pass `decide`; only the planner keeps meetings to their asked length.
 - **Impersonation is a heuristic.** A lookalike that claims no title and no known name ("Accounts Team") passes it. It's then a stranger, and R4 holds any reply.
 - **Hidden HTML is read from inline styles only,** not stylesheets or classes. When a text/plain part exists, that's what the model reads anyway.

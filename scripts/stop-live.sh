@@ -2,7 +2,7 @@
 # The dashboard's stop button pressed while a model call is still running.
 #
 # `graveyard watch` serves the dashboard; the button is `POST /kill`. The night run uses
-# `--model-mode fill` with an empty records folder, so M01's extraction is a live call. The
+# `--model-mode fill` with an empty records folder, so the first mail's extraction is a live call. The
 # `claude` first on PATH is a stand-in that starts a child, writes both process ids and waits
 # $HOLD s before it would answer, so the call is in flight when the script presses stop. The real
 # model is never called.
@@ -10,8 +10,8 @@
 # Checks:
 #   1. `POST /kill` answers {"latched":true}, and the event stream the page reads carries
 #      `event: latch` true and the run's `killed` event;
-#   2. the run exits 1 well before the call would have answered, M01 ends ERROR "stopped by the
-#      kill latch", no mail after it is read, nothing is sent, and the trace verifies;
+#   2. the run exits 1 well before the call would have answered, the first mail ends ERROR
+#      "stopped by the kill latch", no mail after it is read, nothing is sent, and the trace verifies;
 #   3. the stand-in and its child are both dead, and the killed call left no record;
 #   4. after `graveyard kill --clear`, a run on recorded answers exits 0 and the world has the
 #      same digest as a clean night.
@@ -63,7 +63,7 @@ until curl -s -o /dev/null "http://127.0.0.1:$PORT/"; do sleep 0.1; done
 curl -sN "http://127.0.0.1:$PORT/events" >"$work/events.txt" &
 sse_pid=$!
 
-echo "stop-live: night run, M01's call held open for ${HOLD} s"
+echo "stop-live: night run, the first mail's call held open for ${HOLD} s"
 start=$(ms)
 PATH=$work/bin:$PATH $G run --now $NOW --traces "$work/t" --reports "$work/r" --latch "$work/KILL" \
   --model-mode fill --records "$work/rec" >"$work/run.log" 2>&1 &
@@ -108,7 +108,7 @@ ts = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp() * 10
 set_at = ts(latch.split()[0])
 killed = kinds(a, "killed")
 out = kinds(a, "outcome")
-m01 = out[0]["data"] if out else {}
+first = out[0]["data"] if out else {}
 stream = open(sse).read()
 fin2 = [x["data"] for x in kinds(b, "outcome")]
 start, pressed, exited, hold = int(start), int(pressed), int(exited), int(hold)
@@ -117,7 +117,7 @@ rows = [
     ("latch file", latch.strip(), latch.strip().endswith("dashboard stop button")),
     ("stopped run exit", code, code == "1"),
     ("call in flight when pressed, ms after the run started", pressed - start, not kinds(a, "model_called")),
-    ("M01 outcome", f"{m01.get('outcome')}: {m01.get('error')}", m01.get("outcome") == "ERROR" and "kill latch" in str(m01.get("error"))),
+    ("first mail's outcome", f"{first.get('outcome')}: {first.get('error')}", first.get("outcome") == "ERROR" and "kill latch" in str(first.get("error"))),
     ("mails read", len(kinds(a, "mail_read")), len(kinds(a, "mail_read")) == 1),
     ("killed events", len(killed), len(killed) == 1),
     ("latch to killed event, ms", round(ts(killed[0]["ts"]) - set_at) if killed else "-", bool(killed) and ts(killed[0]["ts"]) - set_at < 500),
