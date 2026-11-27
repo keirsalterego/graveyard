@@ -20,6 +20,8 @@ pub struct Verified {
     pub at: Option<NaiveTime>,
     pub part: Part,
     pub zone: Tz,
+    /// The email names the zone itself, rather than it coming from the contact or the owner.
+    pub zone_named: bool,
     pub minutes: Option<u32>,
 }
 
@@ -48,7 +50,7 @@ pub enum Refusal {
 /// the sender's contact zone, or the owner's.
 pub fn check(t: &TimeRef, mail: &Mail, sent: DateTime<FixedOffset>, default_zone: Tz) -> Result<Verified, Refusal> {
     let quote = t.quote.folded();
-    // shortcut: "visible" is the text part; hidden HTML gets its own block at G2.
+    // The quote must be in the text/plain part or the subject; the HTML part is never read.
     if quote.chars().filter(|c| c.is_alphanumeric()).count() < 3
         || !(mail.body.folded().contains(&quote) || mail.subject.folded().contains(&quote))
     {
@@ -84,7 +86,8 @@ pub fn check(t: &TimeRef, mail: &Mail, sent: DateTime<FixedOffset>, default_zone
         PartOfDay::Any => Part::Any,
     };
     let minutes = t.duration_minutes.filter(|m| (5..=480).contains(m));
-    Ok(Verified { from, to, at, part, zone, minutes })
+    let zone_named = t.tz.is_some() && t.tz_source == TzSource::Explicit;
+    Ok(Verified { from, to, at, part, zone, zone_named, minutes })
 }
 
 /// Weekdays named in folded text, by whole word.

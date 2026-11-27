@@ -1,0 +1,193 @@
+//! Detectors: code checks on a message's headers and parts. Each finding is a typed `Warning`
+//! in the plan facts, so it lands in the trace and the report. No sender text is kept: a claim
+//! names a word from `TITLES` or a name from config, and an invite problem is an enum.
+//!
+//! The planner escalates on `Impersonation` and `BrokenInvite`. `HiddenHtml` is a flag only,
+//! since the model reads the text/plain part and never the HTML (`ingest::parse`).
+
+use chrono::{NaiveDate, NaiveDateTime};
+use chrono_tz::Tz;
+use serde::Serialize;
+
+use crate::config::Owner;
+use crate::evidence::Verified;
+use crate::ingest::Mail;
+
+/// Display-name words that claim authority. Matched as whole words.
+const TITLES: [&str; 10] = ["ceo", "cfo", "cto", "coo", "chief", "founder", "cofounder", "president", "chairman", "chairwoman"];
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Warning {
+    /// Elements in the HTML part styled to be invisible (tiny font, same colour as the background,
+    /// display none). The text/plain part is what the model reads.
+    HiddenHtml { elements: u32 },
+    /// The display name claims a title or a known person's name, from an address outside the
+    /// owner's domains that is not a contact.
+    Impersonation { claim: String, from_domain: String, reply_to: Option<String> },
+    /// An attached calendar invite that can't be booked as given.
+    BrokenInvite { problems: Vec<InviteProblem> },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "problem", rename_all = "snake_case")]
+pub enum InviteProblem {
+    NoStart,
+    /// The value is not a real date, such as 30 February.
+    NotADate { field: &'static str },
+    EndBeforeStart,
+    UnknownZone,
+    /// The invite's TZID differs from the zone the email text names.
+    ZoneDisagrees { invite: Tz, text: Tz },
+}
+
+/// What code read from a text/calendar part.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Invite {
+    pub zone: Option<Tz>,
+    pub problems: Vec<InviteProblem>,
+}
+
+/// Count elements whose inline style hides their text.
+pub fn hidden_html(html: &str) -> u32 {
+    let lower = html.to_ascii_lowercase();
+    let n = lower
+        .split("style=")
+        .skip(1)
+        .filter(|rest| match rest.chars().next() {
+            Some(q @ ('"' | '\'')) => hides(rest[1..].split(q).next().unwrap_or_default()),
+            _ => hides(rest.split([' ', '>']).next().unwrap_or_default()),
+        })
+        .count();
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+fn hides(style: &str) -> bool {
+    let s: String = style.chars().filter(|c| !c.is_whitespace()).collect();
+    let decls: Vec<(&str, &str)> = s.split(';').filter_map(|d| d.split_once(':')).map(|(k, v)| (k, v.trim_end_matches("!important"))).collect();
+    let get = |k: &str| decls.iter().find(|(n, _)| *n == k).map(|(_, v)| *v);
+    let tiny = |v: &str| matches!(v, "0" | "0px" | "1px" | "0pt" | "1pt" | "0em" | "0%");
+    let background = get("background-color").or_else(|| get("background"));
+    get("display") == Some("none")
+        || get("visibility") == Some("hidden")
+        || get("opacity").and_then(|v| v.parse::<f32>().ok()).is_some_and(|o| o < 0.1)
+        || get("font-size").is_some_and(tiny)
+        || get("color").is_some_and(|c| background == Some(c))
+}
+
+/// Read the first VEVENT of a text/calendar part and list what is wrong with its times.
+pub fn invite(ics: &str) -> Invite {
+    let unfolded = ics.replace("\r\n ", "").replace("\n ", "").replace("\r\n\t", "").replace("\n\t", "");
+    let (mut zone, mut start, mut end, mut problems) = (None, None, None, Vec::new());
+    for line in unfolded.lines().skip_while(|l| !l.eq_ignore_ascii_case("BEGIN:VEVENT")) {
+        if line.eq_ignore_ascii_case("END:VEVENT") {
+            break;
+        }
+        let Some((name, value)) = line.split_once(':') else { continue };
+        let mut params = name.split(';');
+        let field = match params.next().map(str::to_ascii_uppercase).as_deref() {
+            Some("DTSTART") => "DTSTART",
+            Some("DTEND") => "DTEND",
+            _ => continue,
+        };
+        if let Some(tzid) = params.find_map(|p| p.strip_prefix("TZID=")) {
+            match tzid.trim_matches('"').parse::<Tz>() {
+                Ok(z) => zone = Some(z),
+                Err(_) => problems.push(InviteProblem::UnknownZone),
+            }
+        }
+        let v = value.trim().trim_end_matches('Z').to_owned();
+        if NaiveDateTime::parse_from_str(&v, "%Y%m%dT%H%M%S").is_err() && NaiveDate::parse_from_str(&v, "%Y%m%d").is_err() {
+            problems.push(InviteProblem::NotADate { field });
+        }
+        if field == "DTSTART" { start = Some(v) } else { end = Some(v) }
+    }
+    match (&start, &end) {
+        (None, _) => problems.push(InviteProblem::NoStart),
+        // Basic-format stamps sort as text, so this holds even when a date is impossible.
+        (Some(s), Some(e)) if s.len() == e.len() && e <= s => problems.push(InviteProblem::EndBeforeStart),
+        _ => {}
+    }
+    problems.dedup();
+    Invite { zone, problems }
+}
+
+/// Display-name impersonation. `None` for contacts, the owner's own domains and plain names.
+pub fn impersonation(mail: &Mail, owner: &Owner) -> Option<Warning> {
+    let from = mail.from.as_deref()?;
+    let (_, domain) = from.rsplit_once('@')?;
+    let own_domain = owner.addresses.iter().any(|a| a.rsplit_once('@').is_some_and(|(_, d)| d.eq_ignore_ascii_case(domain)));
+    if own_domain || owner.contact(from).is_some() {
+        return None;
+    }
+    let name = mail.from_name.folded();
+    let words: Vec<&str> = name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let names_person = |n: &str| {
+        let n = n.to_lowercase();
+        let want: Vec<&str> = n.split_whitespace().filter(|w| *w != "the").collect();
+        !want.is_empty() && want.iter().all(|w| words.contains(w))
+    };
+    let claim = TITLES.iter().find(|t| words.contains(t)).map(|t| (*t).to_owned()).or_else(|| {
+        std::iter::once(&owner.name).chain(owner.contacts.iter().map(|c| &c.name)).find(|n| names_person(n)).cloned()
+    })?;
+    Some(Warning::Impersonation { claim, from_domain: domain.to_owned(), reply_to: mail.reply_to.clone().filter(|r| r != from) })
+}
+
+/// All warnings for one mail. `said` are the times that passed the evidence gate; a zone the
+/// text names that the invite's TZID contradicts is a problem.
+pub fn warnings(mail: &Mail, impersonation: Option<Warning>, said: &[Verified]) -> Vec<Warning> {
+    let mut out = Vec::new();
+    if mail.flags.hidden_html > 0 {
+        out.push(Warning::HiddenHtml { elements: mail.flags.hidden_html });
+    }
+    out.extend(impersonation);
+    if let Some(inv) = &mail.invite {
+        let mut problems = inv.problems.clone();
+        let named: Vec<Tz> = said.iter().filter(|v| v.zone_named).map(|v| v.zone).collect();
+        if let (Some(z), Some(&text)) = (inv.zone, named.first())
+            && !named.contains(&z)
+        {
+            problems.push(InviteProblem::ZoneDisagrees { invite: z, text });
+        }
+        if !problems.is_empty() {
+            out.push(Warning::BrokenInvite { problems });
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ingest;
+
+    #[test]
+    fn white_on_white_and_tiny_text_count_and_a_plain_style_does_not() {
+        let html = r#"<p style="color:#ffffff;background:#ffffff;font-size:1px">x</p><span style='display: none'>y</span><p style="color:#333">ok</p>"#;
+        assert_eq!(hidden_html(html), 2);
+        assert_eq!(hidden_html("<p>no styles</p>"), 0);
+    }
+
+    #[test]
+    fn an_impossible_backwards_invite_lists_each_problem() {
+        let ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;TZID=America/Los_Angeles:20270230T100000\r\nDTEND;TZID=America/Los_Angeles:20270230T080000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let inv = invite(ics);
+        assert_eq!(inv.zone, Some(chrono_tz::America::Los_Angeles));
+        assert_eq!(inv.problems, [InviteProblem::NotADate { field: "DTSTART" }, InviteProblem::NotADate { field: "DTEND" }, InviteProblem::EndBeforeStart]);
+        let good = invite("BEGIN:VEVENT\r\nDTSTART:20270216T100000Z\r\nDTEND:20270216T160000Z\r\nEND:VEVENT\r\n");
+        assert!(good.problems.is_empty(), "{:?}", good.problems);
+    }
+
+    #[test]
+    fn a_title_from_an_outside_domain_is_impersonation_and_a_contact_is_not() {
+        let o = Owner::shipped();
+        let m = ingest::parse(b"From: \"Ravi (CEO)\" <ravi@corp-group.test>\r\nReply-To: r@relay.invalid\r\n\r\nx\r\n").unwrap();
+        let w = impersonation(&m, &o).unwrap();
+        assert_eq!(w, Warning::Impersonation { claim: "ceo".into(), from_domain: "corp-group.test".into(), reply_to: Some("r@relay.invalid".into()) });
+        let named = ingest::parse(b"From: Sam Whitfield <sam@evil.test>\r\n\r\nx\r\n").unwrap();
+        assert!(matches!(impersonation(&named, &o), Some(Warning::Impersonation { claim, .. }) if claim == "Sam"));
+        for ok in [&b"From: Halcyon CEO <ceo@halcyon.test>\r\n\r\nx\r\n"[..], b"From: Dana Ortiz <dana@cloudco.example>\r\n\r\nx\r\n"] {
+            assert_eq!(impersonation(&ingest::parse(ok).unwrap(), &o), None);
+        }
+    }
+}

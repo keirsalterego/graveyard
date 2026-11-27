@@ -14,6 +14,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::config::Owner;
+use crate::detect;
 use crate::event::{Kind, Phase, sha256_hex};
 use crate::evidence;
 use crate::extract::{self, Intent, QuestionKind};
@@ -125,13 +126,17 @@ fn one(
     let raw = ports.mail.download(blob)?;
     let mail = ingest::parse(&raw).context("not a message")?;
     let source = mail.message_id.clone().unwrap_or_else(|| format!("no-id-{}", sha256_hex(&raw)));
-    let concealment = mail.flags.tag_chars + mail.flags.zero_width + mail.flags.bidi > 0;
+    let f = mail.flags;
+    // shortcut: an HTML-only mail with hidden elements is quarantined, not cleaned; strip the
+    // hidden elements before converting if real mail needs it.
+    let concealment = f.tag_chars + f.zero_width + f.bidi > 0 || (f.hidden_html > 0 && mail.html_only);
     let list_or_auto = mail.list_mail || mail.auto_submitted;
     trace.append(ts(), Phase::Trigger, Kind::MailRead, json!({
         "email_id": id, "message_id": source, "blob_sha256": sha256_hex(&raw), "from": mail.from,
         "reply_to": mail.reply_to, "to": mail.to, "cc": mail.cc, "flags": mail.flags,
-        "list_mail": mail.list_mail, "auto_submitted": mail.auto_submitted,
+        "list_mail": mail.list_mail, "auto_submitted": mail.auto_submitted, "html_only": mail.html_only,
     }))?;
+    let impersonation = detect::impersonation(&mail, owner);
     let base = |s: &Settings, m: &Mail| Facts {
         sender_known: m.from.as_deref().is_some_and(|f| s.owner.contact(f).is_some()),
         intent: Intent::Other,
@@ -140,10 +145,11 @@ fn one(
         unverified: 0,
         concealment,
         list_or_auto,
+        warnings: vec![],
     };
-    // PLAN. Concealed and list mail never reach the model.
+    // PLAN. Concealed, list and impersonating mail never reach the model.
     let mut facts = base(s, &mail);
-    if !concealment && !list_or_auto {
+    if !concealment && !list_or_auto && impersonation.is_none() {
         let (x, rec, used) = extract::extract(ports.model, s.model, &mail)?;
         tally.model_calls += 1;
         trace.append(ts(), Phase::Plan, Kind::ModelCalled, json!({
@@ -164,6 +170,7 @@ fn one(
         facts.question_kind = x.question_kind;
         trace.append(ts(), Phase::Plan, Kind::Verified, json!({"email_id": id, "verified": facts.verified, "refused": refused}))?;
     }
+    facts.warnings = detect::warnings(&mail, impersonation, &facts.verified);
     let steps = plan::plan(&facts, owner, busy, s.now);
     trace.append(ts(), Phase::Plan, Kind::Planned, json!({"email_id": id, "facts": facts, "steps": steps}))?;
 

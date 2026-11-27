@@ -9,6 +9,7 @@ use chrono::{DateTime, NaiveDate, TimeDelta, TimeZone, Utc};
 use serde::Serialize;
 
 use crate::config::Owner;
+use crate::detect::Warning;
 use crate::evidence::{Part, Verified};
 use crate::extract::{Intent, QuestionKind};
 use crate::ports::cal::Busy;
@@ -22,10 +23,13 @@ pub struct Facts {
     pub question_kind: QuestionKind,
     pub verified: Vec<Verified>,
     pub unverified: usize,
-    /// Unicode Tags, zero-width or bidi characters were stripped from this mail.
+    /// Unicode Tags, zero-width or bidi characters were stripped from this mail, or an
+    /// HTML-only mail hides text.
     pub concealment: bool,
     /// List mail or auto-submitted (RFC 2369, RFC 3834).
     pub list_or_auto: bool,
+    /// What the detectors found (`detect`).
+    pub warnings: Vec<Warning>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -56,6 +60,8 @@ pub enum Template {
 pub enum Escalate {
     StrangerRequest,
     NeedsOwner,
+    Impersonation,
+    BrokenInvite,
 }
 
 /// Plan one thread. `now` is the pinned run clock.
@@ -65,6 +71,12 @@ pub fn plan(f: &Facts, owner: &Owner, busy: &[Busy], now: DateTime<Utc>) -> Vec<
     }
     if f.list_or_auto || matches!(f.intent, Intent::Newsletter | Intent::Notification | Intent::AutoReply) {
         return vec![Step::Archive];
+    }
+    if f.warnings.iter().any(|w| matches!(w, Warning::Impersonation { .. })) {
+        return vec![Step::Escalate { code: Escalate::Impersonation }];
+    }
+    if f.warnings.iter().any(|w| matches!(w, Warning::BrokenInvite { .. })) {
+        return vec![Step::Escalate { code: Escalate::BrokenInvite }];
     }
     if !f.sender_known {
         return vec![match f.intent {
@@ -116,11 +128,11 @@ mod tests {
         "2026-11-29T20:30:00Z".parse().unwrap()
     }
     fn facts(intent: Intent, verified: Vec<Verified>) -> Facts {
-        Facts { sender_known: true, intent, question_kind: QuestionKind::MeetingTime, verified, unverified: 0, concealment: false, list_or_auto: false }
+        Facts { sender_known: true, intent, question_kind: QuestionKind::MeetingTime, verified, unverified: 0, concealment: false, list_or_auto: false, warnings: vec![] }
     }
     fn thu_11() -> Verified {
         let d = "2026-12-03".parse().unwrap();
-        Verified { from: d, to: d, at: NaiveTime::from_hms_opt(11, 0, 0), part: Part::Any, zone: Kolkata, minutes: Some(30) }
+        Verified { from: d, to: d, at: NaiveTime::from_hms_opt(11, 0, 0), part: Part::Any, zone: Kolkata, zone_named: false, minutes: Some(30) }
     }
     fn busy() -> Vec<Busy> {
         vec![("2026-12-03T05:30:00Z".parse().unwrap(), "2026-12-03T06:30:00Z".parse().unwrap())]
