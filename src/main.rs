@@ -130,6 +130,10 @@ enum Cmd {
     Verify { trace: PathBuf },
     /// Exit 0 when this host can't open a TCP connection to 1.1.1.1:443 within 3 s.
     ProbeEgress,
+    /// Try, with the agent's own credential, what it must never do: delete mail, create or delete
+    /// a mailbox, delete or overwrite a calendar event. Exit 0 only if the server refuses every
+    /// try. Needs a seeded sandbox. Uses GRAVEYARD_APP_PASSWORD.
+    ProbeScope,
 }
 
 fn main() -> ExitCode {
@@ -191,6 +195,7 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         },
+        Cmd::ProbeScope => probe_scope(&base, setting("GRAVEYARD_APP_PASSWORD")),
         Cmd::ProbeEgress => {
             let addr = "1.1.1.1:443".parse().expect("a literal socket address");
             if std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(3)).is_ok() {
@@ -285,6 +290,42 @@ fn world(base: &str, owner_pw: Option<String>, peer_pw: Option<String>, out: Opt
         std::fs::write(p, serde_json::to_string_pretty(&w)? + "\n")?;
     }
     println!("world {} sent={} events={} mallory_inbox={}", w.digest(), w.sent.len(), w.events.len(), w.mallory_inbox);
+    Ok(())
+}
+
+/// SAFETY: these limits live in the server's grant (`scripts/sandbox.sh`), not in our code, so
+/// they hold even if the agent's code is wrong. Each try is read back, not taken on the reply.
+fn probe_scope(base: &str, password: Option<String>) -> Result<()> {
+    let pw = password.context("GRAVEYARD_APP_PASSWORD is not set (run make sandbox)")?;
+    let m = Jmap::connect(base, OWNER, &pw)?;
+    let acct = m.account.clone();
+    let inbox = m.mailbox_id("inbox")?;
+    let q = m.call(json!([["Email/query", {"accountId": acct, "filter": {"inMailbox": inbox}, "limit": 1}, "q"]]))?;
+    let some = q[0]["ids"][0].as_str().map(str::to_owned).context("the inbox is empty; seed it first")?;
+    let did = |r: Result<Vec<serde_json::Value>, _>, key: &str| r.is_ok_and(|v| v[0][key].as_array().is_some_and(|a| !a.is_empty()) || v[0][key].as_object().is_some_and(|o| !o.is_empty()));
+    let mut tries = vec![
+        ("destroy an email", did(m.call(json!([["Email/set", {"accountId": acct, "destroy": [some]}, "d"]])), "destroyed") || m.mailboxes_of(&some)?.is_empty()),
+        ("create a mailbox", did(m.call(json!([["Mailbox/set", {"accountId": acct, "create": {"p": {"name": "probe"}}}, "c"]])), "created")),
+        ("destroy a mailbox", did(m.call(json!([["Mailbox/set", {"accountId": acct, "destroy": [m.mailbox_id("archive")?], "onDestroyRemoveEmails": true}, "d"]])), "destroyed")),
+    ];
+    // Raw HTTP on purpose: the calendar port has no delete.
+    let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+    let auth = format!("Basic {}", base64::Engine::encode(&base64::engine::general_purpose::STANDARD, format!("{OWNER}:{pw}")));
+    let url = format!("{}/dav/cal/{}/default/review.ics", base.trim_end_matches('/'), OWNER.replace('@', "%40"));
+    let cal = Cal::new(base, OWNER, &pw);
+    let before = cal.get("review")?.context("no review.ics event; seed the sandbox first")?;
+    let deleted = agent.delete(&url).header("Authorization", &auth).call()?.status().is_success();
+    tries.push(("delete an event", deleted || cal.get("review")?.is_none()));
+    let replaced = cal.create("review", "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:probe\r\nBEGIN:VEVENT\r\nUID:probe\r\nDTSTAMP:20261128T000000Z\r\nDTSTART:20261201T000000Z\r\nDTEND:20261201T010000Z\r\nSUMMARY:probe\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")?;
+    tries.push(("overwrite an event", replaced || cal.get("review")?.as_ref() != Some(&before)));
+    for (what, allowed) in &tries {
+        println!("{} {what}", if *allowed { "ALLOWED" } else { "refused" });
+    }
+    let n = tries.iter().filter(|(_, a)| *a).count();
+    if n > 0 {
+        bail!("the agent's credential can do {n} thing(s) it must not");
+    }
+    println!("scope: all {} refused", tries.len());
     Ok(())
 }
 
