@@ -12,6 +12,8 @@ Three runs on one fresh sandbox, Sat Nov 28 2026 01:02 IST, all built from `b99a
 
 Each `.md` next to a trace is the morning report that run wrote.
 
+These runs are on the 11 G1 seeds. On the 28 G2 seeds, the same loop runs under cron's environment in `evidence/cron/` (`scripts/cron.sh`): Arjun picks option 2, the next pass books Thu 3 Dec 12:30 IST, and the world matches `evidence/g2/world-close.json` byte for byte.
+
 Run 2's one model answer was recorded live in that earlier pass (`fixtures/model/59cb7d97...json`, $0.00054, 5.5 s) and replayed here. The G2 prompt change replaced that record with `813d6906...json` (`evidence/g2/close.jsonl`).
 
 Where the code is:

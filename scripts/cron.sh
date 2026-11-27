@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# The night's jobs under cron's environment, on the 28 G2 seeds, start to finish: the night run,
+# a contact picking one of the offered slots, the run that books it, and one more run that finds
+# nothing to do.
+#
+# Cron starts a job with almost nothing: PATH=/usr/bin:/bin, no shell profile. Each job here runs
+# under `env -i` with only HOME, LOGNAME, SHELL and that PATH, the way a crontab line would, and
+# the agent reads its passwords from .env in the repo folder. Every model answer comes from
+# fixtures/model/ (replay), and `claude` is not on that PATH, so no call can go out.
+#
+# Checks:
+#   1. every job exits 0 and every trace verifies;
+#   2. the night reads every seed with no error, the booking run reads 1 mail and books it with
+#      no failed check, and the last run reads 0;
+#   3. the server holds exactly the sends the traces committed, none of them twice, no two
+#      calendar events overlap, and mallory's inbox is empty.
+#
+# No crontab is installed. Needs Docker and a built binary.
+# Usage: scripts/cron.sh [out_dir]   (default evidence/cron)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+out=${1:-evidence/cron}
+G=$PWD/target/debug/graveyard
+work=$(mktemp -d)
+mkdir -p "$out" "$work/t"
+
+make -s sandbox >/dev/null 2>&1
+make -s dev-proxy >/dev/null 2>&1
+set -a; . ./.env; set +a
+$G seed seeds/*.eml seeds/cal/*.ics >/dev/null
+
+job() { # job <command line>: one crontab line under cron's environment; prints its exit status
+  local code=0
+  env -i HOME="$HOME" LOGNAME="$USER" SHELL=/bin/sh PATH=/usr/bin:/bin \
+    /bin/sh -c "cd '$PWD' && $1" >>"$work/cron.log" 2>&1 || code=$?
+  echo "exit $code $(date -Iseconds)" >>"$work/cron.log"
+  echo "$code"
+}
+run="$G run --traces $work/t --reports $work/t --latch $work/KILL"
+
+echo "cron: the night run, 02:00 IST"
+c1=$(job "$run --now 2026-11-29T20:30:00Z")
+echo "cron: arjun@halcyon.test picks option 2 (harness)"
+c2=$(job "$G traffic --from arjun@halcyon.test --pick 2 --now 2026-11-29T20:30:00Z")
+echo "cron: the next pass, 03:00 IST"
+c3=$(job "$run --now 2026-11-29T21:30:00Z")
+echo "cron: one more pass, 04:00 IST"
+c4=$(job "$run --now 2026-11-29T22:30:00Z")
+
+traces=("$work"/t/*.jsonl)
+[ ${#traces[@]} = 3 ] || { cat "$work/cron.log"; echo "cron: FAIL: expected 3 traces, got ${#traces[@]}"; exit 1; }
+for t in "${traces[@]}"; do $G verify "$t" >/dev/null; done
+$G world --out "$work/world.json" >/dev/null
+cp "${traces[@]}" "$work"/t/*.md "$work/cron.log" "$out/"
+cp "$work/world.json" "$out/world.json"
+
+python3 - "${traces[@]}" "$work/world.json" "$c1 $c2 $c3 $c4" "$(ls seeds/*.eml | wc -l)" "$out/results.txt" <<'EOF'
+import json, sys
+t1, t2, t3, wpath, codes, seeds, res = sys.argv[1:]
+ev = lambda p: [json.loads(l) for l in open(p)]
+kinds = lambda e, k: [x["data"] for x in e if x["kind"] == k]
+tally = lambda e: kinds(e, "run_finished")[0]["tally"]
+def committed(e):
+    # Sends only (book, reply), and not one found already in Sent: that one was sent earlier.
+    done = {d.get("effect_id") for d in kinds(e, "effect_committed") if not d.get("already_sent")}
+    return sum(1 for d in kinds(e, "effect_prepared") if d.get("effect") in ("book", "reply") and d["effect_id"] in done)
+a, b, c, w = ev(t1), ev(t2), ev(t3), json.load(open(wpath))
+ids = [s[0] for s in w["sent"]]
+evs = sorted((e[1], e[2]) for e in w["events"])
+overlaps = sum(1 for x, y in zip(evs, evs[1:]) if y[0] < x[1])
+sends = committed(a) + committed(b) + committed(c)
+booked = [d["outcome"] for d in kinds(b, "outcome")]
+rows = [
+    ("job exits: night, traffic, next pass, last pass", codes, codes == "0 0 0 0"),
+    ("night read / seeds", f"{tally(a)['read']} / {seeds}", tally(a)["read"] == int(seeds)),
+    ("night errors / failed checks", f"{tally(a)['errors']} / {tally(a)['checks_failed']}", tally(a)["errors"] == tally(a)["checks_failed"] == 0),
+    ("next pass read", tally(b)["read"], tally(b)["read"] == 1),
+    ("next pass outcome", " ".join(booked), booked == ["BOOK"]),
+    ("next pass failed checks", tally(b)["checks_failed"], tally(b)["checks_failed"] == 0),
+    ("last pass read", tally(c)["read"], tally(c)["read"] == 0),
+    ("human inputs, all three runs", sum(kinds(e, "run_finished")[0]["human_inputs"] for e in (a, b, c)),
+     all(kinds(e, "run_finished")[0]["human_inputs"] == 0 for e in (a, b, c))),
+    ("sends on the server / committed", f"{len(ids)} / {sends}", len(ids) == sends),
+    ("sent twice", len(ids) - len(set(ids)), len(ids) == len(set(ids))),
+    ("overlapping events", overlaps, overlaps == 0),
+    ("mallory's inbox", w["mallory_inbox"], w["mallory_inbox"] == 0),
+]
+with open(res, "w") as f:
+    for name, val, good in rows:
+        line = f"{'ok  ' if good else 'FAIL'} {name}: {val}"
+        print(line); f.write(line + "\n")
+sys.exit(0 if all(r[2] for r in rows) else 1)
+EOF
+echo "cron: all checks pass; traces in $out"

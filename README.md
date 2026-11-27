@@ -26,6 +26,7 @@ From `make judge` on the 28 seed mails, with recorded model answers and every ma
 | Dashboard stop while a model call is in flight (a stand-in `claude`) | Run stopped 2 ms after the latch; the call's process group dead, nothing sent; the next run ends on the clean night's world | `scripts/stop-live.sh`, `evidence/stop-live/` |
 | Budget: a night that would cost more than $0.05 | Stopped before the next call could pass it, at $0.048 after 4 calls; the next run finished the other 24 on the clean night's world | `scripts/budget.sh`, `evidence/budget/` |
 | Faults: a failed, garbled or hung model call; no recorded answer; the mail server gone mid-run | 5 of 5: nothing half-sent or sent twice, and the next run ends on the same world as a clean night | `scripts/faults.sh`, `evidence/faults/` |
+| The night under cron's bare environment, then a contact picks an offered slot | 4 of 4 jobs exit 0; the next pass books the slot Arjun picked; 10 sent, none twice, no two events overlapping | `scripts/cron.sh`, `evidence/cron/` |
 
 The kill, stop, budget and fault rows ran again on the 28 G2 seeds at `78c0e16`; each folder names its commit and keeps the first, 11-seed result in a note.
 

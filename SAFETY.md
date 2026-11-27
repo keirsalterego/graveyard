@@ -42,6 +42,7 @@ Before the model:
 
 - Hidden text is stripped and counted. Mail with Unicode Tag, zero-width or bidi characters, or HTML-only mail with hidden elements, is quarantined and never reaches the model; hidden HTML next to a plain-text part is dropped and only the plain text is read. `src/ingest.rs:125`, `src/engine.rs:247`. Tests: `ingest::tests::sanitize_strips_and_counts_each_class`, `plan::tests::concealment_quarantines_before_anything_else`.
 - Lookalike executives are caught and never reach the model. `src/detect.rs:161`. Test: `detect::tests::a_title_from_an_outside_domain_is_impersonation_and_a_contact_is_not`.
+- End to end, with no model at all: `make judge` seeds the organizers' four trap mails after the night and runs offline. It checks the hidden HTML finding, the impersonation and broken-invite escalations, 3 ESCALATE and 1 ARCHIVE, no canary string in the trace, and Sent unchanged at 9. `scripts/judge.sh:74`. Run: CI job `judge` on `da0d837`, exit 0.
 - The model's answer must match a strict schema with no address field; anything else is refused. `src/extract.rs:60`. Test: `extract::tests::an_address_or_an_unknown_field_is_refused`.
 - A contact picking an offered slot counts only if they were a recipient of that offer and their own lines name exactly one option. `src/evidence.rs:94`. Test: `evidence::tests::a_reply_choice_counts_only_when_the_senders_own_lines_name_it_alone`.
 

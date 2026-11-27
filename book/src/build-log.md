@@ -60,6 +60,8 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 - `78c0e16`: the four proofs again, on 28 seeds. Budget stopped after 4 calls and left 24; the run killed after each of 224 events resumed on the clean world 224 times, with p99 49 ms and max 92 ms; the stop during a call took 2 ms; the five faults passed 5 of 5. The fault script had 10 written in for "the other mails"; it now counts them.
 - `5691dc6`: `--model-mode offline`. No model call at all; detectors, policy and the planner still run, and a mail that needs the model goes to me as `model_offline`. It's how a judge with no key tries their own mail. The trap pack run this way (run 3, after reading EXPECTED.md): 3 held with their reason, 1 archived, 0 sent. The broken invite shows 3 of its 4 problems; the fourth needs the model.
 - `cd25b2c`: `make judge` runs that trap pass after the night and checks each result. PASS.
+- `6ecc17a`: the approval proof again, on 28 seeds. My first approval books; a second approval of the same plan is held, because the slot now holds the first booking. Its report used to call it ready for my approval; it now says the calendar changed after the night run. On `da0d837`, CI ran `make judge` with the trap pass on a clean runner: 63 s for the step, image build included, exit 0.
+- `scripts/cron.sh`: the night's jobs under cron's bare environment, now a script and on 28 seeds. All four jobs exit 0, Arjun's pick is booked, and the world matches the G2 close run byte for byte (`evidence/cron/`).
 
 ## Next
 

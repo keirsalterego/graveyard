@@ -54,4 +54,4 @@ make judge                                                 # the replay again, i
 
 - A live run at `89ddb49`. The replay re-reads the live run's answers through the new planner; it doesn't show the model answering the same way twice.
 - The live run's world. I didn't save it; the trace has every send.
-- `judge`, `budget`, `faults`, `kill-anywhere`, `stop-live` and `approve` were run again on these 28 seeds. `cron` and `close` still hold their 11-seed runs (the 28-seed close run is `close.jsonl` here); their traces still verify.
+- `judge`, `budget`, `faults`, `kill-anywhere`, `stop-live`, `approve` and `cron` were run again on these 28 seeds. `close` still holds its 11-seed runs; the 28-seed close runs are `close.jsonl` here and `evidence/cron/` (replayed, same world). Its traces still verify.
