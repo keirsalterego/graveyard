@@ -1,6 +1,6 @@
 # Safety
 
-Graveyard Shift works one person's mail and calendar overnight with no one watching. Everything below is enforced in code or by the mail server, never by a prompt. Each claim names the file and line that does it and the test or command that shows it. Line numbers match the commit that last changed this file; `git grep` the quoted names if they drift.
+Graveyard Shift works one person's mail and calendar overnight with no one watching. Everything below is enforced in code or by the mail server, never by a prompt. Each claim names the file and line that does it and the test or command that shows it. Line numbers match the commit that last changed this file; `git grep` the quoted names if they drift. `tests/safety_citations.rs` fails if a cited file, line or test stops existing (it checks that the line is there, not what it holds).
 
 ## The five verbs
 
