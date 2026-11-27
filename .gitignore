@@ -6,3 +6,5 @@
 /target/
 # generated sandbox state (passwords, server config, app password)
 /.sandbox/
+# run output; kept evidence lives in evidence/
+/traces/
