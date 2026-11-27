@@ -13,7 +13,8 @@
 #
 # Each row checks:
 #   1. the run exits 1, M01 ends ERROR with the fault's error, and every other mail ends as in
-#      the clean night (for server_gone they all end ERROR: the server is gone);
+#      the clean night (for server_gone, only the mails read before M01 do; the rest end ERROR,
+#      since the server is gone);
 #   2. the trace verifies, and the server holds exactly the sends the trace committed;
 #   3. a second run with nothing broken exits 0 and finishes M01, and over both runs no mail is
 #      sent twice and no two calendar events overlap.
@@ -50,6 +51,9 @@ clean=$(ls "$work"/clean/*.jsonl)
 digest=$(jq -r --arg m $M01 'select(.kind=="mail_read" and .data.message_id==$m) | .data.email_id' "$clean" \
   | xargs -I{} jq -r 'select(.kind=="model_called" and .data.email_id=="{}") | .data.digest' "$clean")
 echo "faults: clean night, $(wc -l < "$clean") events, $($G world --out "$work/clean.json" | grep '^world ')"
+# The other mails, and how many come before M01: the inbox is read in import order.
+others_all=$(jq -s '[.[] | select(.kind=="outcome")] | length - 1' "$clean")
+before_m01=$(jq -s --arg m $M01 '[.[] | select(.kind=="mail_read") | .data.message_id] | index($m)' "$clean")
 
 # The records without M01's, so fill mode sends only M01 to the faulty `claude`.
 mkdir -p "$work/rec" "$work/bin"
@@ -101,7 +105,7 @@ def committed(trace):
     return sum(1 for e in trace if e["kind"] == "effect_prepared" and e["data"].get("effect") in ("book", "reply") and e["data"]["effect_id"] in done)
 c, a, b = outcomes(ev(clean)), ev(t), ev(t2)
 oa, ob = outcomes(a), outcomes(b)
-# A mail that fails before mail_read is keyed by its email_id; M01 is the first mail.
+# A mail that fails before mail_read is keyed by its email_id.
 m = oa.get(m01) or next(v for k, v in oa.items() if v["outcome"] == "ERROR")
 others = sum(1 for k, v in c.items() if k != m01 and oa.get(k, {}).get("outcome") == v["outcome"])
 world2, cw = json.load(open(w2)), json.load(open(wc))
@@ -118,7 +122,7 @@ EOF
   cp "$t2" "$out/$fault-recovery.jsonl"
   echo "$row" | tee -a "$out/results.tsv"
   IFS=$'\t' read -r _ ex m _ others st ss ex2 after twice ov _ <<< "$row"
-  want_others=$([ $fault = server_gone ] && echo "0/10" || echo "10/10")
+  want_others=$([ $fault = server_gone ] && echo "$before_m01/$others_all" || echo "$others_all/$others_all")
   if [ "$ex" != 1 ] || [ "$m" != ERROR ] || [ "$others" != "$want_others" ] || [ "$st" != "$ss" ] \
      || [ "$ex2" != 0 ] || [ "$after" = - ] || [ "$after" = ERROR ] || [ "$twice" != 0 ] || [ "$ov" != 0 ]; then
     fail=$((fail + 1))

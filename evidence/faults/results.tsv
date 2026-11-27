@@ -1,6 +1,6 @@
 fault	exit	m01	error	others_as_clean	sent_trace	sent_server	recovery_exit	m01_after	sent_twice	overlaps	world_vs_clean
-api_error	1	ERROR	claude exited with Some(1): API Error: 529 overloaded_error	10/10	6	6	0	BOOK	0	0	same
-garbage	1	ERROR	claude output is not the expected JSON: expected value at li	10/10	6	6	0	BOOK	0	0	same
-hang	1	ERROR	model call passed its 120 s limit and was killed	10/10	6	6	0	BOOK	0	0	same
-no_record	1	ERROR	no record for request c1b09107b3d4be4cec5d586bf2cfb053a3a74d	10/10	6	6	0	BOOK	0	0	same
-server_gone	1	ERROR	jmap http: io: Connection refused (os error 111): io: Connec	0/10	6	6	0	BOOK	0	0	same
+api_error	1	ERROR	claude exited with Some(1): API Error: 529 overloaded_error	27/27	9	9	0	BOOK	0	0	same
+garbage	1	ERROR	claude output is not the expected JSON: expected value at li	27/27	9	9	0	BOOK	0	0	same
+hang	1	ERROR	model call passed its 120 s limit and was killed	27/27	9	9	0	BOOK	0	0	same
+no_record	1	ERROR	no record for request 3fb0593e359cddf73581adb4be452fd2af034c	27/27	9	9	0	BOOK	0	0	same
+server_gone	1	ERROR	jmap http: io: Connection refused (os error 111): io: Connec	2/27	9	9	0	BOOK	0	0	same

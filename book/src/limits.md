@@ -12,7 +12,7 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 ## Not shown yet
 
 - **No end-to-end run has tripped R10 or R11.** Both are shown by unit tests only. The G2 replay on 28 seeds scores 28 of 28 with no kill events, so neither fires on normal mail.
-- **Kill latency is measured on recorded answers only:** p50 0 ms, p99 46 ms from the latch to the run's `killed` event, over 87 boundaries (`evidence/kill-anywhere/`). A night run stopped 3 ms after the dashboard's stop while a model call was in flight, but that call was a stand-in `claude` (`evidence/stop-live/`). No real model call has been killed in a run.
+- **Kill latency is measured on recorded answers only:** p50 0 ms, p99 49 ms, max 92 ms from the latch to the run's `killed` event, over 218 boundaries (`evidence/kill-anywhere/`). A night run stopped 2 ms after the dashboard's stop while a model call was in flight, but that call was a stand-in `claude` (`evidence/stop-live/`). No real model call has been killed in a run.
 - **The stop during a run came from curl, not a click.** It sent the request the button sends (`evidence/stop-live/`). A click on the page is shown only between runs (`evidence/watch/stopped.png`).
 - **No scheduled night run yet.** Every run so far was started by hand.
 - **The 28 of 28 is a replay through a planner I changed after the live run.** The blind live run at G2 scored 26 of 28: M03 got a day answer instead of a booking, and X03, a customer's outage, was archived. I fixed both in the planner after seeing them, then replayed the same model answers. No live run has been made since (`evidence/g2/`).

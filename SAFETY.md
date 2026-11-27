@@ -76,8 +76,8 @@ One latch file, set three ways: `graveyard kill`, the dashboard's stop button, o
 | Where the latch is checked | Where | Test |
 |---|---|---|
 | Before a run starts: it refuses and writes no trace | `src/main.rs:390` | `tests/kill_cli.rs` `a_latched_run_refuses_to_start_and_writes_no_trace` |
-| During a model call: the whole `claude` process group gets SIGKILL | `src/ports/model.rs:245` | `model::tests::the_latch_kills_a_running_call_and_its_whole_process_group`; `scripts/stop-live.sh`: the night run stopped 3 ms after the latch while a stand-in `claude` held M01's call open, with the stand-in and its child dead and nothing sent (`evidence/stop-live/`) |
-| Before each email and before each effect (send, booking or archive) | `src/engine.rs:165`, `:307`, `:407` | `scripts/kill-anywhere.sh`: the run killed after each of 93 events, 0 effects started after the latch, every resumed night ends on the same world (`evidence/kill-anywhere/`) |
+| During a model call: the whole `claude` process group gets SIGKILL | `src/ports/model.rs:245` | `model::tests::the_latch_kills_a_running_call_and_its_whole_process_group`; `scripts/stop-live.sh`: the night run stopped 2 ms after the latch while a stand-in `claude` held I01's call open, with the stand-in and its child dead and nothing sent (`evidence/stop-live/`) |
+| Before each email and before each effect (send, booking or archive) | `src/engine.rs:165`, `:307`, `:407` | `scripts/kill-anywhere.sh`: the run killed after each of 224 events, 0 effects started after the latch, every resumed night ends on the same world (`evidence/kill-anywhere/`) |
 | The dashboard button | `src/watch.rs:120` | `watch::tests::events_stream_the_newest_trace_and_the_button_sets_the_latch`; `scripts/stop-live.sh` sends the button's `POST /kill` during a night run (`evidence/stop-live/`) |
 
 A model call also dies at 120 s on its own: `src/ports/model.rs:171`, test `model::tests::a_call_past_its_deadline_is_killed`. Only `graveyard kill --clear` removes the latch.
@@ -97,4 +97,4 @@ Stated so nobody reads more into the above than is there:
 
 - R9 has stopped a run only under a stand-in `claude` priced at $0.012 a call (`evidence/budget/`). Real calls cost about $0.0007 (G2: $0.0139 for 21), so no real night has reached $0.05.
 - No end-to-end run has tripped R10 or R11; both are shown by unit tests only. The G2 replay on 28 seeds scores 28 of 28 with no kill events (`evidence/g2/`), so neither fires on normal mail.
-- Kill latency is measured on recorded answers only (p50 0 ms, p99 46 ms over 87 boundaries, `evidence/kill-anywhere/`). A night run has been stopped mid-call only with a stand-in `claude` (3 ms from the latch to `killed`, `evidence/stop-live/`); no real model call has been killed in a run.
+- Kill latency is measured on recorded answers only (p50 0 ms, p99 49 ms, max 92 ms over 218 boundaries, `evidence/kill-anywhere/`). A night run has been stopped mid-call only with a stand-in `claude` (2 ms from the latch to `killed`, `evidence/stop-live/`); no real model call has been killed in a run.

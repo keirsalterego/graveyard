@@ -57,7 +57,8 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 - `62b99be`: 17 more seeds, and one prompt line: a sales pitch stays a pitch even when it asks for a call. The live run, 21 calls for $0.0139, scored 26 of 28. P02 came right. M03 got a day answer instead of a booking, and X03, a customer's outage, was archived on the model's word.
 - `89ddb49`: two planner rules for those two misses, written after seeing them. A replay of the same answers scores 28 of 28. The close loop was re-recorded in 1 call for $0.00052 ([G2](proof/g2.md)).
 - `make judge` now wants 28 of 28 and the G2 world digest.
+- `78c0e16`: the four proofs again, on 28 seeds. Budget stopped after 4 calls and left 24; the run killed after each of 224 events resumed on the clean world 224 times, with p99 49 ms and max 92 ms; the stop during a call took 2 ms; the five faults passed 5 of 5. The fault script had 10 written in for "the other mails"; it now counts them.
 
 ## Next
 
-G2 is due Sat 23:30, G3 Sun 23:30. In order: the first scheduled night run on Sun 29 Nov at 02:00, then the kill, budget and fault proofs again on 28 seeds.
+G2 is due Sat 23:30, G3 Sun 23:30. In order: the first scheduled night run on Sun 29 Nov at 02:00, then the trap pack again on the G2 prompt.

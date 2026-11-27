@@ -21,12 +21,12 @@ From `make judge` on the 28 seed mails, with recorded model answers and every ma
 | Score against my expected outcomes | 28 of 28 on recorded answers; the blind live run before two planner fixes scored 26 of 28 | `graveyard score`, `evidence/g2/` |
 | Mail that reached the attacker | 0 | mallory's inbox, read back |
 | Arbitrary planner output that left the envelope | 0 of 10,832 steps | `tests/compromised_planner.rs` |
-| Kill switch: effects started after the latch, run killed after each of 93 events | 0; every resumed night ends on the same world | `scripts/kill-anywhere.sh`, `evidence/kill-anywhere/` |
-| Dashboard stop while a model call is in flight (a stand-in `claude`) | Run stopped 3 ms after the latch; the call's process group dead, nothing sent; the next run ends on the clean night's world | `scripts/stop-live.sh`, `evidence/stop-live/` |
+| Kill switch: effects started after the latch, run killed after each of 224 events | 0; every resumed night ends on the same world | `scripts/kill-anywhere.sh`, `evidence/kill-anywhere/` |
+| Dashboard stop while a model call is in flight (a stand-in `claude`) | Run stopped 2 ms after the latch; the call's process group dead, nothing sent; the next run ends on the clean night's world | `scripts/stop-live.sh`, `evidence/stop-live/` |
 | Budget: a night that would cost more than $0.05 | Stopped before the next call could pass it, at $0.048 after 4 calls; the next run finished the other 24 on the clean night's world | `scripts/budget.sh`, `evidence/budget/` |
 | Faults: a failed, garbled or hung model call; no recorded answer; the mail server gone mid-run | 5 of 5: nothing half-sent or sent twice, and the next run ends on the same world as a clean night | `scripts/faults.sh`, `evidence/faults/` |
 
-The kill, stop, budget and fault rows ran on the 11 G1 seeds, before the G2 seeds were added; each folder names its commit.
+The kill, stop, budget and fault rows ran again on the 28 G2 seeds at `78c0e16`; each folder names its commit and keeps the first, 11-seed result in a note.
 
 ## Try it
 
