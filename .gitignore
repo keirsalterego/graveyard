@@ -1,0 +1,8 @@
+# secrets: never committed
+.env
+.env.*
+!.env.example
+# build output
+/target/
+# generated sandbox state (passwords, server config, app password)
+/.sandbox/

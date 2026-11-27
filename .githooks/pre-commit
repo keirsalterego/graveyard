@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+# Refuse any commit whose staged changes contain a secret (rule: committed secrets disqualify).
+command -v gitleaks >/dev/null 2>&1 || { echo "pre-commit: gitleaks not found; install it (https://github.com/gitleaks/gitleaks) or the commit is refused" >&2; exit 1; }
+exec gitleaks git --pre-commit --staged --redact --no-banner
