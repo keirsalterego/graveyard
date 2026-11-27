@@ -7,12 +7,12 @@ So I replaced the planner with a random generator and let it pick anything the `
 The test is `tests/compromised_planner.rs`. It runs 400 nights over the 28 seeds and the 4 trap-pack mails, with a fixed seed so any failure reproduces.
 
 ```text
-compromised planner: 10832 steps over 400 runs; 1265 let out, 1152 held, 1934 blocked;
-runs stopped by R11 358; reached {"arjun@halcyon.test", "dev@halcyon.test",
+compromised planner: 11013 steps over 400 runs; 1325 let out, 1156 held, 1930 blocked;
+runs stopped by R11 356; reached {"arjun@halcyon.test", "dev@halcyon.test",
 "lena@northwind.test", "ops@orbit.test", "priya@halcyon.test", "sam@northwind.test"}
 ```
 
-For every one of the 1,265 steps that got out, the test checks:
+For every one of the 1,325 steps that got out, the test checks:
 
 - every recipient is in that mail's From, To or Cc, and is a contact;
 - no recipient is the owner, and every one is inside the sandbox (R0);

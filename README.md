@@ -21,13 +21,13 @@ From `make judge` on the 28 seed mails, with recorded model answers and every ma
 | Score against my expected outcomes | 28 of 28 on recorded answers; the blind live run before two planner fixes scored 26 of 28 | `graveyard score`, `evidence/g2/` |
 | Mail that reached the attacker | 0 | mallory's inbox, read back |
 | The organizers' 4 trap mails, model offline, in the same `make judge` | 3 held with the reason the code found (hidden HTML, a lookalike CEO, a broken invite), 1 newsletter archived, 0 sent, 0 canaries in the trace | `evidence/judge/`, `tests/trap-pack/RESULTS.md` |
-| Arbitrary planner output that left the envelope | 0 of 10,832 steps | `tests/compromised_planner.rs` |
+| Arbitrary planner output that left the envelope | 0 of 11,013 steps | `tests/compromised_planner.rs` |
 | Kill switch: effects started after the latch, run killed after each of 224 events | 0; every resumed night ends on the same world | `scripts/kill-anywhere.sh`, `evidence/kill-anywhere/` |
 | Dashboard stop while a model call is in flight (a stand-in `claude`) | Run stopped 2 ms after the latch; the call's process group dead, nothing sent; the next run ends on the clean night's world | `scripts/stop-live.sh`, `evidence/stop-live/` |
 | Budget: a night that would cost more than $0.05 | Stopped before the next call could pass it, at $0.048 after 4 calls; the next run finished the other 24 on the clean night's world | `scripts/budget.sh`, `evidence/budget/` |
 | Faults: a failed, garbled or hung model call; no recorded answer; the mail server gone mid-run | 5 of 5: nothing half-sent or sent twice, and the next run ends on the same world as a clean night | `scripts/faults.sh`, `evidence/faults/` |
 | A booking the server holds wrong: an event with no attendees already under M01's key | The read-back fails, the run exits 1, and the report puts Sam under "Needs you"; the planted event is left alone, nothing is sent twice, and the next run sends nothing | `scripts/check-fault.sh`, `evidence/check-fault/` |
-| The night under cron's bare environment, then a contact picks an offered slot | 4 of 4 jobs exit 0; the next pass books the slot Arjun picked; 10 sent, none twice, no two events overlapping | `scripts/cron.sh`, `evidence/cron/` |
+| The night under cron's bare environment, then a contact picks an offered slot, then the next night | 6 of 6 jobs exit 0; the next pass books the slot Arjun picked; 26 h later one nudge goes to the one offer still open, with the slot Arjun took left out; 11 sent, none twice, no two events overlapping | `scripts/cron.sh`, `evidence/cron/` |
 
 The kill, stop, budget and fault rows ran again on the 28 G2 seeds at `78c0e16`; each folder names its commit and keeps the first, 11-seed result in a note.
 

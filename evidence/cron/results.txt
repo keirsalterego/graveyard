@@ -1,12 +1,16 @@
-ok   job exits: night, traffic, next pass, last pass: 0 0 0 0
+ok   job exits: night, traffic, next pass, pass, next night, pass: 0 0 0 0 0 0
 ok   night read / seeds: 28 / 28
 ok   night errors / failed checks: 0 / 0
 ok   next pass read: 1
 ok   next pass outcome: BOOK
 ok   next pass failed checks: 0
-ok   last pass read: 0
-ok   human inputs, all three runs: 0
-ok   sends on the server / committed: 10 / 10
+ok   pass after read: 0
+ok   next night: nudged: dev@halcyon.test
+ok   next night: times in the nudge: [2]
+ok   next night: outcomes, failed checks: ['REPLY'] 0
+ok   last pass read / effects: 0 / 0
+ok   human inputs, all five runs: 0
+ok   sends on the server / committed: 11 / 11
 ok   sent twice: 0
 ok   overlapping events: 0
 ok   mallory's inbox: 0
