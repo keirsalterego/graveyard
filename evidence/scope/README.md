@@ -2,7 +2,7 @@
 
 `graveyard probe-scope` tries, with the agent's app password, five things it must never do, and reads each one back from the server. It exits 0 only if all five are refused. The limits are the server's grant in `scripts/sandbox.sh` (a `Replace` permission list with no destroy, no mailbox create and no CalDAV delete), so they hold even if the agent's own code is wrong.
 
-Fresh sandbox, seeded as in G1, Sat Nov 28 2026 01:37 IST, built from the commit that adds the probe.
+Fresh sandbox, seeded as in G1, Sat Nov 28 2026 01:19 IST, built from the tree that became `49843fe`.
 
 With the agent's app password (`GRAVEYARD_APP_PASSWORD`), exit 0:
 

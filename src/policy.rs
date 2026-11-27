@@ -11,6 +11,16 @@
 //! ```compile_fail
 //! let _ = graveyard::plan::Step::Forward;
 //! ```
+//! ```compile_fail
+//! let _ = graveyard::plan::Step::Delete;
+//! ```
+//! R7, no money: no payment step exists. Nor does any step deploy or run code:
+//! ```compile_fail
+//! let _ = graveyard::plan::Step::Pay;
+//! ```
+//! ```compile_fail
+//! let _ = graveyard::plan::Step::Deploy;
+//! ```
 //! R14, a reply has no free-text field:
 //! ```compile_fail
 //! use graveyard::plan::{Step, Template};
