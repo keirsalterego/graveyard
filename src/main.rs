@@ -221,7 +221,7 @@ fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
     }))?;
     let mail = Jmap::connect(base, OWNER, &password)?;
     let cal = Cal::new(base, OWNER, &password);
-    let model = ModelPort::new(o.mode, &o.records);
+    let model = ModelPort::new(o.mode, &o.records).with_latch(&o.latch);
     let ports = engine::Ports { mail: &mail, cal: &cal, model: &model };
     let settings = engine::Settings { owner: &owner, model: &o.model, now: o.now, latch: &o.latch };
     let result = engine::run(&ports, &settings, &mut trace);
