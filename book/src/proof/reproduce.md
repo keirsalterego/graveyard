@@ -35,6 +35,7 @@ You need the repo and, for the `cargo` lines, a Rust toolchain. The `make judge`
 | Claim | Check it |
 |---|---|
 | A contact picks option 2, the next run books it | `cargo run -q -- verify evidence/close/run-20261127T193236.882Z.jsonl`, then read its `decided` and `checked` lines |
+| The night's jobs under cron's bare environment, on the 28 seeds: night, a contact's pick, the booking, one more pass | `scripts/cron.sh` (Docker and a built binary): 12 checks `ok`, exit 0; CI runs it on every push |
 | Approving twice sends once | `grep already_sent evidence/approve/run-20261127T194606.798Z.jsonl` |
 | An edited night trace can't be approved | edit any line of `evidence/approve/run-20261127T194559.698Z.jsonl`, then `graveyard approve` it: exit 1 |
 

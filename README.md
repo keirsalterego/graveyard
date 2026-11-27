@@ -30,6 +30,8 @@ From `make judge` on the 28 seed mails, with recorded model answers and every ma
 
 The kill, stop, budget and fault rows ran again on the 28 G2 seeds at `78c0e16`; each folder names its commit and keeps the first, 11-seed result in a note.
 
+CI runs `make judge` and four of these scripts (cron, budget, faults, stop-live) on a clean runner on every push, with no model call: job `proofs` in `.github/workflows/check.yml`. First green on `c93ed74`, 58 s to 3 min 42 s per script. Kill-anywhere takes 33 minutes for its 224 nights (`evidence/kill-anywhere/`), so it stays a local run.
+
 ## Try it
 
 ```
