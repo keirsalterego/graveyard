@@ -22,9 +22,14 @@ jobs:
       - run: cargo test --locked
       - run: cargo clippy --locked --all-targets -- -D warnings
 
-  # Docker is the only dependency, as the README says. Exit 0 only if every check passes.
+  # Docker is the only dependency, as the README says. Exit 0 only if every check passes. Runs on
+  # amd64 and arm64, so a judge on Apple Silicon gets a path CI has run.
   judge:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
     steps:
       - uses: actions/checkout@v4
       - run: make judge
@@ -34,7 +39,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: judge
+          name: judge-${{ matrix.os }}
           path: |
             traces/
             reports/
