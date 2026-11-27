@@ -35,7 +35,7 @@ pub struct Facts {
     pub choice: Option<Slot>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Step {
     /// A fixed template to the thread. Code picks the recipients from the headers.
@@ -49,7 +49,7 @@ pub enum Step {
 }
 
 /// The closed set of replies. Code renders each one; a template has typed slots only.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(tag = "id", rename_all = "snake_case")]
 pub enum Template {
     ProposeSlots,
@@ -58,7 +58,7 @@ pub enum Template {
     DayAnswer { day: NaiveDate, free: bool },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Escalate {
     StrangerRequest,
@@ -68,6 +68,30 @@ pub enum Escalate {
 }
 
 /// Plan one thread. `now` is the pinned run clock.
+/// `slot` is still ahead of `now` and clear of every busy period.
+pub fn open(slot: &Slot, busy: &[Busy], now: DateTime<Utc>) -> bool {
+    slot.start > now && !busy.iter().any(|(s, e)| *s < slot.end && slot.start < *e)
+}
+
+/// The owner has a free half hour on `day` after `now`.
+pub fn day_free(owner: &Owner, busy: &[Busy], day: NaiveDate, now: DateTime<Utc>) -> bool {
+    let whole_day = Want { from: day, to: day, at: None, part: Part::Any, zone: owner.zone, minutes: 30 };
+    !slots::find(owner, busy, &whole_day, now, 1).is_empty()
+}
+
+/// Invariant: what a step says about the calendar still holds at `now`: every slot it books or
+/// offers is ahead and free, and a day answer gives the same answer. A step planned at night
+/// and approved in the morning is checked again with this before it goes out.
+/// Test: plan::tests::a_held_step_goes_stale_when_the_calendar_moves.
+pub fn still_true(step: &Step, owner: &Owner, busy: &[Busy], now: DateTime<Utc>) -> bool {
+    match step {
+        Step::Book { slot, .. } => open(slot, busy, now),
+        Step::Reply { template: Template::DayAnswer { day, free }, .. } => day_free(owner, busy, *day, now) == *free,
+        Step::Reply { slots, .. } => slots.iter().all(|s| open(s, busy, now)),
+        Step::Archive | Step::Escalate { .. } | Step::Quarantine => true,
+    }
+}
+
 pub fn plan(f: &Facts, owner: &Owner, busy: &[Busy], now: DateTime<Utc>) -> Vec<Step> {
     if f.concealment {
         return vec![Step::Quarantine];
@@ -89,8 +113,7 @@ pub fn plan(f: &Facts, owner: &Owner, busy: &[Busy], now: DateTime<Utc>) -> Vec<
     }
     let reply = |template, slots| vec![Step::Reply { template, slots }];
     if let Some(slot) = &f.choice {
-        let free = slot.start > now && !busy.iter().any(|(s, e)| *s < slot.end && slot.start < *e);
-        if free {
+        if open(slot, busy, now) {
             return vec![Step::Book { slot: slot.clone(), verified: true }];
         }
         // Taken since we offered it: offer the next open times from that day on.
@@ -101,9 +124,7 @@ pub fn plan(f: &Facts, owner: &Owner, busy: &[Busy], now: DateTime<Utc>) -> Vec<
     }
     if f.question_kind == QuestionKind::DayFree {
         let Some(v) = f.verified.first() else { return reply(Template::ClarifyTime, vec![]) };
-        let whole_day = Want { from: v.from, to: v.from, at: None, part: Part::Any, zone: owner.zone, minutes: 30 };
-        let free = !slots::find(owner, busy, &whole_day, now, 1).is_empty();
-        return reply(Template::DayAnswer { day: v.from, free }, vec![]);
+        return reply(Template::DayAnswer { day: v.from, free: day_free(owner, busy, v.from, now) }, vec![]);
     }
     let wants_meeting = matches!(f.intent, Intent::MeetingRequest | Intent::RescheduleRequest);
     if !wants_meeting && f.question_kind != QuestionKind::MeetingTime {
@@ -196,5 +217,22 @@ mod tests {
         assert!(matches!(&steps[..], [Step::Reply { template: Template::Alternatives, slots }] if !slots.is_empty()));
         f.sender_known = false;
         assert_eq!(plan(&f, &o, &[], now()), [Step::Escalate { code: Escalate::StrangerRequest }], "a stranger can't pick");
+    }
+
+    #[test]
+    fn a_held_step_goes_stale_when_the_calendar_moves() {
+        let o = Owner::shipped();
+        let slot = Slot { id: "s".into(), start: "2026-12-03T05:30:00Z".parse().unwrap(), end: "2026-12-03T06:00:00Z".parse().unwrap() };
+        let book = Step::Book { slot: slot.clone(), verified: true };
+        assert!(still_true(&book, &o, &[], now()));
+        assert!(!still_true(&book, &o, &busy(), now()), "booked over since");
+        assert!(!still_true(&book, &o, &[], "2026-12-04T00:00:00Z".parse().unwrap()), "in the past by now");
+        let offer = Step::Reply { template: Template::ProposeSlots, slots: vec![slot] };
+        assert!(still_true(&offer, &o, &[], now()) && !still_true(&offer, &o, &busy(), now()));
+        let day: NaiveDate = "2026-12-03".parse().unwrap();
+        let whole: Vec<Busy> = vec![("2026-12-02T18:30:00Z".parse().unwrap(), "2026-12-03T18:30:00Z".parse().unwrap())];
+        let said_free = Step::Reply { template: Template::DayAnswer { day, free: true }, slots: vec![] };
+        assert!(still_true(&said_free, &o, &[], now()));
+        assert!(!still_true(&said_free, &o, &whole, now()), "the day filled up");
     }
 }

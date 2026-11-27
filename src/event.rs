@@ -33,6 +33,8 @@ pub enum Kind {
     Extracted,
     Verified,
     Planned,
+    /// The owner approved one held step (`graveyard approve`). Starts an approval run.
+    Approved,
     Decided,
     EffectPrepared,
     EffectCommitted,

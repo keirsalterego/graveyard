@@ -39,6 +39,7 @@ struct Mail {
 pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<String> {
     let mut start = Value::Null;
     let mut finish = Value::Null;
+    let mut approved = Value::Null;
     let mut run_id = String::new();
     let (mut cost, mut recorded, mut live) = (0.0, 0.0, 0u32);
     let mut order: Vec<String> = Vec::new();
@@ -74,6 +75,7 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
                 m.warnings = d["facts"]["warnings"].as_array().cloned().unwrap_or_default();
                 m.steps = d["steps"].as_array().cloned().unwrap_or_default();
             }
+            Kind::Approved => approved = d,
             Kind::Decided => m.decisions.push(d),
             Kind::EffectPrepared => m.effects.push(d),
             Kind::Checked => m.checks.push(d["ok"].as_bool().unwrap_or(false)),
@@ -88,7 +90,18 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
     let mut out = String::new();
     let t = &finish["tally"];
     let n = |v: &Value| v.as_u64().unwrap_or(0);
-    let _ = writeln!(out, "# Night report: {run_id}\n");
+    let title = if start["kind"] == "approval" { "Approval run" } else { "Night report" };
+    let _ = writeln!(out, "# {title}: {run_id}\n");
+    if !approved.is_null() {
+        let _ = writeln!(
+            out,
+            "Started by the owner with `graveyard approve` for the {} held under {} in `{}` (head `{}`).\n",
+            approved["step"]["kind"].as_str().unwrap_or("step"),
+            approved["rule"].as_str().unwrap_or("?"),
+            approved["source_trace"].as_str().unwrap_or("?"),
+            approved["source_head"].as_str().map_or("?", |h| &h[..h.len().min(12)]),
+        );
+    }
     let _ = writeln!(
         out,
         "Commit {} ({}), model {} ({}), planning clock {}.",
@@ -100,8 +113,9 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
     );
     let _ = writeln!(
         out,
-        "Read {} emails. {} model calls ({}), {} effects, {} failed checks, {} errors. Human inputs during the run: {}.",
+        "Read {} email{}. {} model calls ({}), {} effects, {} failed checks, {} errors. Human inputs during the run: {}.",
         n(&t["read"]),
+        if n(&t["read"]) == 1 { "" } else { "s" },
         n(&t["model_calls"]),
         match live {
             0 => format!("all answered from records; ${recorded:.4} when recorded, nothing spent now"),
@@ -129,7 +143,11 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
         let _ = writeln!(out, "| From | Outcome | Why |\n|---|---|---|");
         for id in &needs {
             let m = &mails[*id];
-            let _ = writeln!(out, "| {} | {} | {} |", code(&m.from), m.outcome, why(m));
+            let mut why = why(m);
+            if m.outcome == "APPROVAL" {
+                let _ = write!(why, " To send it: `graveyard approve {} {id}`.", trace.display());
+            }
+            let _ = writeln!(out, "| {} | {} | {why} |", code(&m.from), m.outcome);
         }
     }
     let done: Vec<&String> = order.iter().filter(|id| !needs.contains(id)).collect();
@@ -281,5 +299,6 @@ mod tests {
         assert!(r.contains("R5: the invite would go to someone who is not a contact (`sam@northwind.test`, `mallory@evil.test`)"), "{r}");
         assert!(r.contains("47 Unicode Tag, 0 zero-width, 0 bidi characters, 0 hidden HTML"), "{r}");
         assert!(r.contains("Booked Tue 1 Dec 2026 21:00 IST."), "{r}");
+        assert!(r.contains("To send it: `graveyard approve evidence/g1/replay.jsonl "), "{r}");
     }
 }

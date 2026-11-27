@@ -188,6 +188,12 @@ impl Jmap {
         }))
     }
 
+    /// Blob id of `email`, for `download`.
+    pub fn blob_of(&self, email: &str) -> Result<String, MailError> {
+        let r = self.call(json!([["Email/get", {"accountId": self.account, "ids": [email], "properties": ["blobId"]}, "g"]]))?;
+        r[0]["list"][0]["blobId"].as_str().map(str::to_owned).ok_or_else(|| MailError::Jmap(format!("no message {email}")))
+    }
+
     /// Mailbox ids that hold `email`.
     pub fn mailboxes_of(&self, email: &str) -> Result<Vec<String>, MailError> {
         let r = self.call(json!([["Email/get", {"accountId": self.account, "ids": [email], "properties": ["mailboxIds"]}, "g"]]))?;

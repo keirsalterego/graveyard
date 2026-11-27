@@ -55,6 +55,24 @@ enum Cmd {
         #[arg(long, default_value = "reports")]
         reports: PathBuf,
     },
+    /// Approval run: send one step a night run held for the owner. Checks the night trace's
+    /// chain, reads the held step from it, runs policy again and writes its own trace, which
+    /// records this command as its one human input. Uses GRAVEYARD_APP_PASSWORD.
+    Approve {
+        /// The night run's trace.
+        trace: PathBuf,
+        /// The email whose held step to send, as the morning report names it.
+        email_id: String,
+        /// The planning clock, RFC 3339; a booking must still be in the future.
+        #[arg(long)]
+        now: Option<DateTime<Utc>>,
+        #[arg(long, default_value = "traces")]
+        traces: PathBuf,
+        #[arg(long, default_value = kill::LATCH)]
+        latch: PathBuf,
+        #[arg(long, default_value = "reports")]
+        reports: PathBuf,
+    },
     /// Kill switch L1: set the latch so a run stops before its next email or effect.
     Kill {
         /// Remove the latch instead.
@@ -122,7 +140,20 @@ fn main() -> ExitCode {
     let result = match cli.cmd {
         Cmd::Seed { files } => seed(&base, setting("OWNER_PASSWORD"), &files),
         Cmd::Run { model_mode, records, traces, model, now, latch, reports } => {
-            let opts = RunOpts { mode: model_mode, records, traces, model, now: now.unwrap_or_else(Utc::now), latch, reports };
+            let opts = RunOpts { mode: model_mode, records, traces, model, now: now.unwrap_or_else(Utc::now), latch, reports, approve: None };
+            run(&base, setting("GRAVEYARD_APP_PASSWORD"), &opts)
+        }
+        Cmd::Approve { trace, email_id, now, traces, latch, reports } => {
+            let opts = RunOpts {
+                mode: Mode::Replay,
+                records: "fixtures/model".into(),
+                traces,
+                model: "none".into(),
+                now: now.unwrap_or_else(Utc::now),
+                latch,
+                reports,
+                approve: Some((trace, email_id)),
+            };
             run(&base, setting("GRAVEYARD_APP_PASSWORD"), &opts)
         }
         Cmd::Kill { clear, latch } => {
@@ -265,6 +296,8 @@ struct RunOpts {
     now: DateTime<Utc>,
     latch: PathBuf,
     reports: PathBuf,
+    /// An approval run: the night trace and the email whose held step to send.
+    approve: Option<(PathBuf, String)>,
 }
 
 fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
@@ -272,6 +305,14 @@ fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
         bail!("kill latch {} is set; run `graveyard kill --clear` first", o.latch.display());
     }
     let password = password.context("GRAVEYARD_APP_PASSWORD is not set (run make sandbox)")?;
+    // An approval names a step in a night trace. The trace must verify before it is believed.
+    let held = match &o.approve {
+        Some((night, id)) => {
+            let sum = verify(night).with_context(|| format!("{} does not verify", night.display()))?;
+            Some((night, sum.head, engine::held(&std::fs::read_to_string(night)?, id)?))
+        }
+        None => None,
+    };
     let ts = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
     let run_id = format!("run-{}", Utc::now().format("%Y%m%dT%H%M%S%.3fZ"));
     let path = o.traces.join(format!("{run_id}.jsonl"));
@@ -279,6 +320,7 @@ fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
     let exe = std::env::current_exe().and_then(std::fs::read).map(|b| sha256_hex(&b)).unwrap_or_default();
     let owner = Owner::shipped();
     trace.append(ts(), Phase::Trigger, Kind::RunStarted, json!({
+        "kind": if held.is_some() { "approval" } else { "night" },
         // Baked in by build.rs: the commit the binary was built from, and whether its sources
         // had uncommitted changes then.
         "commit": env!("GRAVEYARD_COMMIT"),
@@ -298,13 +340,22 @@ fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
     let model = ModelPort::new(o.mode, &o.records).with_latch(&o.latch);
     let ports = engine::Ports { mail: &mail, cal: &cal, model: &model };
     let settings = engine::Settings { owner: &owner, model: &o.model, now: o.now, latch: &o.latch };
-    let result = engine::run(&ports, &settings, &mut trace);
+    let result = match &held {
+        Some((night, head, a)) => trace
+            .append(ts(), Phase::Trigger, Kind::Approved, json!({
+                "email_id": a.email_id, "rule": a.rule, "step": a.step, "to": a.to, "by": "graveyard approve",
+                "source_trace": night.file_name().and_then(|f| f.to_str()), "source_head": head,
+            }))
+            .map_err(Into::into)
+            .and_then(|_| engine::approve(&ports, &settings, &mut trace, a)),
+        None => engine::run(&ports, &settings, &mut trace),
+    };
     let (tally, error) = match result {
         Ok(t) => (t, None),
         Err(e) => (engine::Tally::default(), Some(format!("{e:#}"))),
     };
     let ev = trace.append(ts(), Phase::Report, Kind::RunFinished, json!({
-        "tally": tally, "error": error, "human_inputs": 0,
+        "tally": tally, "error": error, "human_inputs": u8::from(held.is_some()),
     }))?;
     println!("{} {} head={}", path.display(), serde_json::to_string(&tally)?, ev.hash);
     // REPORT: rebuilt from the trace alone, so `graveyard report <trace>` gives the same file.

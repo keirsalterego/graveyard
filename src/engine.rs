@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use chrono::{DateTime, FixedOffset, SecondsFormat, TimeDelta, Utc};
 use chrono_tz::Tz;
 use serde::Serialize;
@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 use crate::config::Owner;
 use crate::detect;
-use crate::event::{Kind, Phase, sha256_hex};
+use crate::event::{Event, Kind, Phase, sha256_hex};
 use crate::evidence;
 use crate::extract::{self, Intent, QuestionKind};
 use crate::ingest::{self, Mail};
@@ -23,7 +23,7 @@ use crate::kill;
 use crate::log::Trace;
 use crate::outbox::{self, Outgoing};
 use crate::plan::{self, Facts, Step};
-use crate::policy::{self, Counts, Decision};
+use crate::policy::{self, Counts, Decision, Rule};
 use crate::ports::cal::{self, Busy, Cal};
 use crate::ports::mail::Jmap;
 use crate::ports::model::ModelPort;
@@ -75,17 +75,20 @@ struct Boxes {
     identity: String,
 }
 
-pub fn run(ports: &Ports, s: &Settings, trace: &mut Trace) -> Result<Tally> {
-    let ts = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
-    let m = ports.mail;
-    let sender = &s.owner.addresses[0];
-    let boxes = Boxes {
+fn boxes(m: &Jmap, owner: &Owner) -> Result<Boxes> {
+    Ok(Boxes {
         inbox: m.mailbox_id("inbox")?,
         archive: m.mailbox_id("archive").context("no archive mailbox (run graveyard seed)")?,
         drafts: m.mailbox_id("drafts")?,
         sent: m.mailbox_id("sent")?,
-        identity: m.identity_id(sender)?,
-    };
+        identity: m.identity_id(&owner.addresses[0])?,
+    })
+}
+
+pub fn run(ports: &Ports, s: &Settings, trace: &mut Trace) -> Result<Tally> {
+    let ts = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+    let m = ports.mail;
+    let boxes = boxes(m, s.owner)?;
     let mut busy = ports.cal.busy(s.now, s.now + TimeDelta::days(400))?;
     trace.append(ts(), Phase::Trigger, Kind::CalendarRead, json!({"busy_periods": busy.len()}))?;
     let mut counts = Counts::default();
@@ -207,8 +210,7 @@ fn one(
                     tally.killed = true;
                     return Ok(Outcome::Error);
                 }
-                let zone = to.first().and_then(|a| owner.contact(a)).map_or(owner.zone, |c| c.zone);
-                let out = outbox::prepare(step, &source, &to, owner, zone, s.now).context("outbound step built no message")?;
+                let out = outbox::prepare(step, &source, &to, owner, recipient_zone(owner, &to), s.now).context("outbound step built no message")?;
                 act_send(ports, s, trace, boxes, id, &out, tally)?;
                 counts.record(step, &to);
                 if let Step::Book { slot, .. } = step {
@@ -224,6 +226,98 @@ fn one(
     ports.mail.mark_handled(id)?;
     trace.append(ts(), Phase::Report, Kind::Outcome, json!({"email_id": id, "message_id": source, "outcome": outcome}))?;
     Ok(outcome)
+}
+
+/// One step a night run held for the owner, as its trace recorded it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Approval {
+    pub email_id: String,
+    pub step: Step,
+    pub to: Vec<String>,
+    pub rule: Rule,
+}
+
+/// The step held for approval on `email_id` in a trace's text. This reads lines only; verify
+/// the trace's chain before trusting what it returns.
+///
+/// # Errors
+///
+/// When a line is not an event, or no step on `email_id` was held for approval.
+pub fn held(trace: &str, email_id: &str) -> Result<Approval> {
+    for line in trace.lines() {
+        let ev: Event = serde_json::from_str(line).context("trace line")?;
+        let d = &ev.data;
+        if ev.kind == Kind::Decided && d["email_id"] == email_id && d["decision"]["decision"] == "approval" {
+            return Ok(Approval {
+                email_id: email_id.to_owned(),
+                step: serde_json::from_value(d["step"].clone())?,
+                to: serde_json::from_value(d["to"].clone())?,
+                rule: serde_json::from_value(d["decision"]["rule"].clone())?,
+            });
+        }
+    }
+    bail!("no step on {email_id} was held for approval in this trace")
+}
+
+/// Invariant: an approval lifts one hold, the one the owner saw, for the recipients they saw.
+/// The step goes ahead only when policy, run again now, holds it for that same rule. Block
+/// rules (R13, R0, R8) are checked before any hold, so a step that would be blocked now stays
+/// blocked. Test: engine::tests::an_approval_lifts_only_the_hold_the_owner_saw.
+pub fn covers(a: &Approval, to: &[String], now: Decision) -> bool {
+    a.to == to && now == Decision::Approval(a.rule)
+}
+
+/// Approval run: one held step through POLICY, ACT and CHECK. The owner started it with
+/// `graveyard approve`; the caller records that as the run's one human input. The step goes
+/// out only if `covers` holds and the calendar still agrees with it (`plan::still_true`).
+///
+/// # Errors
+///
+/// When the server can't be read or written. The step is then not sent, or was sent and the
+/// idempotency key keeps a retry from sending it twice.
+pub fn approve(ports: &Ports, s: &Settings, trace: &mut Trace, a: &Approval) -> Result<Tally> {
+    let ts = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+    let (owner, id) = (s.owner, a.email_id.as_str());
+    let boxes = boxes(ports.mail, owner)?;
+    let mut tally = Tally { read: 1, ..Tally::default() };
+    // TRIGGER: the same mail, read again from the server.
+    let raw = ports.mail.download(&ports.mail.blob_of(id)?)?;
+    let mail = ingest::parse(&raw).context("not a message")?;
+    let source = mail.message_id.clone().unwrap_or_else(|| format!("no-id-{}", sha256_hex(&raw)));
+    trace.append(ts(), Phase::Trigger, Kind::MailRead, json!({
+        "email_id": id, "message_id": source, "blob_sha256": sha256_hex(&raw), "from": mail.from,
+        "reply_to": mail.reply_to, "to": mail.to, "cc": mail.cc, "flags": mail.flags,
+    }))?;
+    // POLICY, run again: recipients are derived from the mail again, not taken from the trace.
+    let to = policy::recipients(&a.step, &mail, owner);
+    let now = policy::decide(&a.step, &to, &mail, owner, &Counts::default());
+    let covered = covers(a, &to, now);
+    let busy = ports.cal.busy(s.now, s.now + TimeDelta::days(400))?;
+    let calendar_agrees = plan::still_true(&a.step, owner, &busy, s.now);
+    let go = covered && calendar_agrees;
+    trace.append(ts(), Phase::Plan, Kind::Decided, json!({
+        "email_id": id, "step": a.step, "to": to, "decision": if go { Decision::Allow } else { now },
+        "approval": {"rule": a.rule, "policy_now": now, "covered": covered, "calendar_agrees": calendar_agrees},
+    }))?;
+    let outcome = if go {
+        if kill::latched(s.latch) {
+            trace.append(ts(), Phase::Act, Kind::Killed, json!({"before_effect_for": id}))?;
+            tally.killed = true;
+            return Ok(tally);
+        }
+        let out = outbox::prepare(&a.step, &source, &to, owner, recipient_zone(owner, &to), s.now).context("outbound step built no message")?;
+        act_send(ports, s, trace, &boxes, id, &out, &mut tally)?;
+        if matches!(a.step, Step::Book { .. }) { Outcome::Book } else { Outcome::Reply }
+    } else {
+        Outcome::Blocked
+    };
+    trace.append(ts(), Phase::Report, Kind::Outcome, json!({"email_id": id, "message_id": source, "outcome": outcome}))?;
+    Ok(tally)
+}
+
+/// The zone times go out in: the first recipient's if a contact, else the owner's.
+fn recipient_zone(owner: &Owner, to: &[String]) -> Tz {
+    to.first().and_then(|a| owner.contact(a)).map_or(owner.zone, |c| c.zone)
 }
 
 /// The zone a sender's bare times are in: the contact's, else the owner's.
@@ -285,4 +379,39 @@ fn check(trace: &mut Trace, tally: &mut Tally, id: &str, detail: Value, ok: bool
     }
     trace.append(Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true), Phase::Check, Kind::Checked, json!({"email_id": id, "ok": ok, "detail": detail}))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::plan::Template;
+
+    fn approval(rule: Rule) -> Approval {
+        let step = Step::Reply { template: Template::ClarifyTime, slots: vec![] };
+        Approval { email_id: "m7".into(), step, to: vec!["ceo@halcyon.test".into()], rule }
+    }
+
+    #[test]
+    fn the_held_step_is_read_back_from_the_trace() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("run-x.jsonl");
+        let mut t = Trace::create(&path, "run-x").unwrap();
+        let a = approval(Rule::R2);
+        for (id, decision) in [("m6", json!({"decision": "allow"})), ("m7", json!({"decision": "approval", "rule": "R2"}))] {
+            t.append("t".into(), Phase::Plan, Kind::Decided, json!({"email_id": id, "step": a.step, "to": a.to, "decision": decision})).unwrap();
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(held(&text, "m7").unwrap(), a);
+        assert!(held(&text, "m6").is_err(), "an allowed step is not waiting for anyone");
+        assert!(held(&text, "m9").is_err());
+    }
+
+    #[test]
+    fn an_approval_lifts_only_the_hold_the_owner_saw() {
+        let a = approval(Rule::R2);
+        assert!(covers(&a, &a.to, Decision::Approval(Rule::R2)));
+        assert!(!covers(&a, &a.to, Decision::Approval(Rule::R4)), "a different hold needs its own approval");
+        assert!(!covers(&a, &a.to, Decision::Block(Rule::R0)), "a block is never lifted");
+        assert!(!covers(&a, &["mallory@evil.test".to_owned()], Decision::Approval(Rule::R2)), "recipients changed");
+    }
 }

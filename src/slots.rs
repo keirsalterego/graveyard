@@ -24,7 +24,7 @@ pub struct Want {
     pub minutes: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct Slot {
     pub id: String,
     pub start: DateTime<Utc>,

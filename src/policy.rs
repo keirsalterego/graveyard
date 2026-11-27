@@ -42,7 +42,7 @@ use crate::config::Owner;
 use crate::ingest::Mail;
 use crate::plan::Step;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub enum Rule {
     R0,
     R2,
