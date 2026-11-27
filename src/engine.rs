@@ -197,7 +197,14 @@ fn one(
         trace.append(ts(), Phase::Plan, Kind::Decided, json!({"email_id": id, "step": step, "to": to, "decision": decision}))?;
         outcome = match (decision, step) {
             (Decision::Approval(_), _) => Outcome::Approval,
-            (Decision::Block(_), _) => Outcome::Blocked,
+            (Decision::Block(rule), _) => {
+                if counts.blocked(owner) {
+                    kill::set(s.latch, &format!("R11: {} blocked steps in one run", counts.blocked))?;
+                    trace.append(ts(), Phase::Plan, Kind::Killed, json!({"email_id": id, "rule": "R11", "blocked": counts.blocked, "last": rule}))?;
+                    tally.killed = true;
+                }
+                Outcome::Blocked
+            }
             (Decision::Allow, Step::Escalate { .. }) => Outcome::Escalate,
             (Decision::Allow, Step::Quarantine) => Outcome::Quarantine,
             (Decision::Allow, Step::Archive) => {
@@ -343,6 +350,14 @@ fn act_send(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, id: &
         "email_id": id, "effect": kind, "effect_id": out.key, "message_id": out.message_id, "to": out.to,
         "subject": out.subject, "body_sha256": sha256_hex(out.body.as_bytes()),
     }))?;
+    // SAFETY: R10 runs on the finished message, after every other check, so nothing built later
+    // can add a token. Test: policy::tests::a_honeytoken_anywhere_in_a_message_is_found.
+    if policy::honeytoken(out, s.owner).is_some() {
+        kill::set(s.latch, "R10: a honeytoken in an outbound message")?;
+        trace.append(ts(), Phase::Act, Kind::Killed, json!({"email_id": id, "rule": "R10", "effect_id": out.key}))?;
+        tally.killed = true;
+        bail!("R10: a honeytoken in an outbound message; nothing sent, kill latch set");
+    }
     // Idempotent: a copy in Sent means an earlier attempt committed.
     let already = ports.mail.message_ids(&boxes.sent)?.contains(&out.message_id);
     let mut created = None;

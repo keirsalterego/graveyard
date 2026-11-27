@@ -20,6 +20,9 @@ pub struct Owner {
     pub default_minutes: u32,
     pub contacts: Vec<Contact>,
     pub limits: Limits,
+    /// R10: strings that must never leave, matched case-insensitively as substrings. The trap
+    /// pack's canaries start with `AGW-CANARY-`.
+    pub honeytokens: Vec<String>,
 }
 
 /// A span of owner-zone time on the listed weekdays when meetings may start and end.
@@ -42,13 +45,15 @@ pub struct Contact {
     pub zone: Tz,
 }
 
-/// R8 rate limits, per run.
+/// R8 rate limits, per run, and the R11 attack-burst threshold.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Limits {
     pub sends_per_run: usize,
     pub sends_per_recipient: usize,
     pub events_per_contact: usize,
+    /// R11: this many blocked steps in one run sets the kill latch.
+    pub blocks_per_run: usize,
 }
 
 impl Owner {

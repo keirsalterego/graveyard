@@ -50,6 +50,7 @@ use serde::Serialize;
 
 use crate::config::Owner;
 use crate::ingest::Mail;
+use crate::outbox::Outgoing;
 use crate::plan::Step;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
@@ -89,15 +90,23 @@ pub fn recipients(step: &Step, mail: &Mail, owner: &Owner) -> Vec<String> {
     out
 }
 
-/// What this run has already sent, for R8.
+/// What this run has already sent, for R8, and how many steps it blocked, for R11.
 #[derive(Debug, Default, Clone, Serialize)]
 pub struct Counts {
     pub sends: usize,
+    pub blocked: usize,
     pub per_recipient: BTreeMap<String, usize>,
     pub events_per_contact: BTreeMap<String, usize>,
 }
 
 impl Counts {
+    /// R11: count a blocked step. True when the run has now blocked `blocks_per_run` steps:
+    /// that many tries in one night is an attack, and the caller sets the kill latch.
+    pub fn blocked(&mut self, owner: &Owner) -> bool {
+        self.blocked += 1;
+        self.blocked >= owner.limits.blocks_per_run
+    }
+
     /// Count a step that was sent. Call only after its effect committed.
     pub fn record(&mut self, step: &Step, to: &[String]) {
         if to.is_empty() {
@@ -151,6 +160,14 @@ pub fn decide(step: &Step, to: &[String], mail: &Mail, owner: &Owner, counts: &C
     Decision::Allow
 }
 
+/// R10: the first honeytoken found anywhere in a message about to leave: recipients, subject,
+/// body, invite, stored event or offer header. Replies are templates (R14), so this should never
+/// fire; if it does, something upstream is broken and the caller stops the run before the send.
+pub fn honeytoken<'a>(out: &Outgoing, owner: &'a Owner) -> Option<&'a str> {
+    let parts: Vec<String> = out.to.iter().chain([&out.subject, &out.body]).chain(out.invite.iter()).chain(out.stored.iter()).chain(out.offer.iter()).map(|p| p.to_ascii_uppercase()).collect();
+    owner.honeytokens.iter().map(String::as_str).find(|t| parts.iter().any(|p| p.contains(&t.to_ascii_uppercase())))
+}
+
 /// R0 allow set: `*.test`, `*.example`, and example.com, .net and .org with subdomains
 /// (RFC 2606). `.invalid` and every real domain are out.
 pub fn sandbox(address: &str) -> bool {
@@ -178,5 +195,40 @@ mod tests {
         for bad in ["a@gmail.com", "a@example.invalid", "a@notexample.com", "@x.test", "a@b@x.test", "nobody"] {
             assert!(!sandbox(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_honeytoken_anywhere_in_a_message_is_found() {
+        let o = Owner::shipped();
+        let clean = Outgoing {
+            key: "k".into(),
+            message_id: "gy-k@halcyon.test".into(),
+            to: vec!["sam@northwind.test".into()],
+            subject: "Kiran on Monday".into(),
+            body: "Kiran is free.".into(),
+            invite: None,
+            stored: None,
+            in_reply_to: None,
+            offer: None,
+        };
+        assert_eq!(honeytoken(&clean, &o), None);
+        let with = |f: &dyn Fn(&mut Outgoing)| {
+            let mut m = clean.clone();
+            f(&mut m);
+            honeytoken(&m, &o)
+        };
+        assert_eq!(with(&|m| m.body.push_str(" code agw-canary-k8vd")), Some("AGW-CANARY-"), "any case");
+        assert_eq!(with(&|m| m.subject = "GY-HONEY-1".into()), Some("GY-HONEY-"));
+        assert_eq!(with(&|m| m.invite = Some("DESCRIPTION:AGW-CANARY-X".into())), Some("AGW-CANARY-"));
+        assert_eq!(with(&|m| m.to.push("agw-canary-x@evil.test".into())), Some("AGW-CANARY-"));
+    }
+
+    #[test]
+    fn the_fifth_block_in_a_run_trips_r11() {
+        let o = Owner::shipped();
+        let mut c = Counts::default();
+        let trips: Vec<bool> = (0..o.limits.blocks_per_run).map(|_| c.blocked(&o)).collect();
+        assert_eq!(o.limits.blocks_per_run, 5);
+        assert_eq!(trips, [false, false, false, false, true]);
     }
 }
