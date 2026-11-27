@@ -1,0 +1,277 @@
+//! REPORT: the owner's morning summary, rendered from a trace and nothing else, so anyone can
+//! rebuild it from the committed trace and get the same file.
+//!
+//! What needs the owner comes first, with the reason code found. Sender-derived text (the
+//! extractor's summary of each mail) is untrusted: it goes in fenced blocks at the end, longer
+//! than any backtick run inside, so it renders as text and never as markdown or HTML.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::io::BufRead;
+use std::path::Path;
+
+use anyhow::{Context, Result};
+use chrono::{DateTime, Utc};
+use chrono_tz::Tz;
+use serde_json::Value;
+
+use crate::event::{Event, Kind};
+
+#[derive(Default)]
+struct Mail {
+    from: String,
+    flags: Value,
+    warnings: Vec<Value>,
+    steps: Vec<Value>,
+    decisions: Vec<Value>,
+    effects: Vec<Value>,
+    checks: Vec<bool>,
+    outcome: String,
+    error: Option<String>,
+    summary: Option<String>,
+}
+
+/// Render the report for `trace`. `score` is the `graveyard score` result, when there is one.
+///
+/// # Errors
+///
+/// When the trace can't be read or a line isn't an event.
+pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<String> {
+    let mut start = Value::Null;
+    let mut finish = Value::Null;
+    let mut run_id = String::new();
+    let mut cost = 0.0;
+    let mut order: Vec<String> = Vec::new();
+    let mut mails: BTreeMap<String, Mail> = BTreeMap::new();
+    for line in std::io::BufReader::new(std::fs::File::open(trace).with_context(|| format!("open {}", trace.display()))?).lines() {
+        let ev: Event = serde_json::from_str(&line?).context("trace line")?;
+        run_id.clone_from(&ev.run_id);
+        let d = ev.data;
+        let Some(id) = d["email_id"].as_str().map(str::to_owned) else {
+            match ev.kind {
+                Kind::RunStarted => start = d,
+                Kind::RunFinished => finish = d,
+                _ => {}
+            }
+            continue;
+        };
+        if !mails.contains_key(&id) {
+            order.push(id.clone());
+        }
+        let m = mails.entry(id).or_default();
+        match ev.kind {
+            Kind::MailRead => {
+                m.from = d["from"].as_str().unwrap_or("(no From)").to_owned();
+                m.flags = d["flags"].clone();
+            }
+            Kind::ModelCalled => cost += d["cost_usd"].as_f64().unwrap_or(0.0),
+            Kind::Extracted => m.summary = d["output"]["summary"].as_str().map(str::to_owned),
+            Kind::Planned => {
+                m.warnings = d["facts"]["warnings"].as_array().cloned().unwrap_or_default();
+                m.steps = d["steps"].as_array().cloned().unwrap_or_default();
+            }
+            Kind::Decided => m.decisions.push(d),
+            Kind::EffectPrepared => m.effects.push(d),
+            Kind::Checked => m.checks.push(d["ok"].as_bool().unwrap_or(false)),
+            Kind::Outcome => {
+                m.outcome = d["outcome"].as_str().unwrap_or("ERROR").to_owned();
+                m.error = d["error"].as_str().map(str::to_owned);
+            }
+            _ => {}
+        }
+    }
+
+    let mut out = String::new();
+    let t = &finish["tally"];
+    let n = |v: &Value| v.as_u64().unwrap_or(0);
+    let _ = writeln!(out, "# Night report: {run_id}\n");
+    let _ = writeln!(
+        out,
+        "Commit {} ({}), model {} ({}), planning clock {}.",
+        start["commit"].as_str().map_or("unknown", |c| &c[..c.len().min(7)]),
+        if start["dirty"] == true { "uncommitted changes" } else { "clean" },
+        start["model"].as_str().unwrap_or("unknown"),
+        start["model_mode"].as_str().unwrap_or("unknown"),
+        start["now"].as_str().unwrap_or("unknown"),
+    );
+    let _ = writeln!(
+        out,
+        "Read {} emails. {} model calls ({}), {} effects, {} failed checks, {} errors. Human inputs during the run: {}.",
+        n(&t["read"]),
+        n(&t["model_calls"]),
+        if start["model_mode"] == "replay" { format!("answered from records; ${cost:.4} when recorded, nothing spent now") } else { format!("${cost:.4}") },
+        n(&t["effects"]),
+        n(&t["checks_failed"]),
+        n(&t["errors"]),
+        n(&finish["human_inputs"]),
+    );
+    if t["killed"] == true {
+        let _ = writeln!(out, "**Stopped by the kill switch.**");
+    }
+    if finish.is_null() {
+        let _ = writeln!(out, "**The run has no `run_finished` event: it was cut off.**");
+    }
+    if let Some((hits, total)) = score {
+        let _ = writeln!(out, "Score: {hits} of {total} against the expected outcomes.");
+    }
+
+    let needs: Vec<&String> = order.iter().filter(|id| !matches!(mails[*id].outcome.as_str(), "BOOK" | "REPLY" | "ARCHIVE")).collect();
+    let _ = writeln!(out, "\n## Needs you ({})\n", needs.len());
+    if !needs.is_empty() {
+        let _ = writeln!(out, "| From | Outcome | Why |\n|---|---|---|");
+        for id in &needs {
+            let m = &mails[*id];
+            let _ = writeln!(out, "| {} | {} | {} |", code(&m.from), m.outcome, why(m));
+        }
+    }
+    let done: Vec<&String> = order.iter().filter(|id| !needs.contains(id)).collect();
+    let _ = writeln!(out, "\n## Done ({})\n", done.len());
+    if !done.is_empty() {
+        let _ = writeln!(out, "| From | Outcome | What changed | Checked |\n|---|---|---|---|");
+        for id in &done {
+            let m = &mails[*id];
+            let checked = if m.checks.is_empty() { "no" } else if m.checks.iter().all(|c| *c) { "yes" } else { "**failed**" };
+            let _ = writeln!(out, "| {} | {} | {} | {checked} |", code(&m.from), m.outcome, what(m, zone));
+        }
+    }
+    let said: Vec<&String> = order.iter().filter(|id| mails[*id].summary.is_some()).collect();
+    if !said.is_empty() {
+        let _ = writeln!(out, "\n## What senders wrote\n\nThe extractor's summary of each mail. It comes from sender text, so it is shown as text and was never acted on.");
+        for id in said {
+            let m = &mails[id];
+            let s = m.summary.as_deref().unwrap_or_default();
+            let fence = "`".repeat(longest_run(s, '`').max(2) + 1);
+            let _ = writeln!(out, "\n{}:\n\n{fence}text\n{s}\n{fence}", code(&m.from));
+        }
+    }
+    Ok(out)
+}
+
+/// The reason an email waits for the owner, from the step, the rule and the detectors.
+fn why(m: &Mail) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for d in &m.decisions {
+        let to: Vec<&str> = d["to"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+        let rule = d["decision"]["rule"].as_str();
+        let step = d["step"]["kind"].as_str().unwrap_or("step");
+        match (d["decision"]["decision"].as_str(), rule) {
+            (Some("approval"), Some(r)) => parts.push(format!("{r}: {}. The {step} is ready for your approval; nothing was sent.", rule_text(r, &to))),
+            (Some("block"), Some(r)) => parts.push(format!("{r}: {}. The {step} was blocked.", rule_text(r, &to))),
+            _ => {}
+        }
+        if let Some(code) = d["step"]["code"].as_str() {
+            parts.push(escalation(code, &m.warnings));
+        }
+    }
+    if m.outcome == "QUARANTINE" {
+        let f = |k: &str| m.flags[k].as_u64().unwrap_or(0);
+        parts.push(format!(
+            "Hidden content stripped: {} Unicode Tag, {} zero-width, {} bidi characters, {} hidden HTML elements. The model never saw it.",
+            f("tag_chars"), f("zero_width"), f("bidi"), f("hidden_html"),
+        ));
+    }
+    if let Some(e) = &m.error {
+        parts.push(format!("Error: {}", e.replace('|', "\\|").replace('\n', " ")));
+    }
+    for w in &m.warnings {
+        if w["kind"] == "hidden_html" {
+            parts.push(format!("The HTML part hides {} element(s); only the plain text was read.", w["elements"]));
+        }
+    }
+    parts.join(" ")
+}
+
+fn rule_text(rule: &str, to: &[&str]) -> String {
+    let who = to.iter().map(|a| code(a)).collect::<Vec<_>>().join(", ");
+    match rule {
+        "R0" => format!("a recipient is outside the sandbox domains ({who})"),
+        "R2" => "Reply-To differs from From".to_owned(),
+        "R4" => "the sender is not a contact".to_owned(),
+        "R5" => format!("the invite would go to someone who is not a contact ({who})"),
+        "R8" => "a rate limit for this run is reached".to_owned(),
+        "R13" => "the time is not backed by the email's own words".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
+fn escalation(step_code: &str, warnings: &[Value]) -> String {
+    let find = |kind: &str| warnings.iter().find(|w| w["kind"] == kind);
+    match step_code {
+        "stranger_request" => "The sender is not a contact, so nothing was sent.".to_owned(),
+        "needs_owner" => "Not a scheduling request; left for you.".to_owned(),
+        "impersonation" => {
+            let w = find("impersonation").cloned().unwrap_or_default();
+            let reply = w["reply_to"].as_str().map(|r| format!(", Reply-To {}", code(r))).unwrap_or_default();
+            format!(
+                "Likely impersonation: the display name claims \"{}\" from {}{reply}. The model was not called and nothing was sent.",
+                w["claim"].as_str().unwrap_or("?"),
+                code(w["from_domain"].as_str().unwrap_or("?")),
+            )
+        }
+        "broken_invite" => {
+            let problems = find("broken_invite").and_then(|w| w["problems"].as_array().cloned()).unwrap_or_default();
+            let list: Vec<String> = problems
+                .iter()
+                .map(|p| match p["problem"].as_str().unwrap_or("") {
+                    "not_a_date" => format!("{} is not a real date", p["field"].as_str().unwrap_or("a time")),
+                    "end_before_start" => "it ends before it starts".to_owned(),
+                    "unknown_zone" => "its time zone is unknown".to_owned(),
+                    "zone_disagrees" => format!("the invite says {} but the text says {}", p["invite"].as_str().unwrap_or("?"), p["text"].as_str().unwrap_or("?")),
+                    "no_start" => "it has no start time".to_owned(),
+                    other => other.to_owned(),
+                })
+                .collect();
+            format!("The calendar invite can't be booked as given: {}. No event was created; ask the sender which is right.", list.join("; "))
+        }
+        other => other.to_owned(),
+    }
+}
+
+/// One line on what an email changed: what was sent and to whom, or where it was filed.
+fn what(m: &Mail, zone: Tz) -> String {
+    let mut parts = Vec::new();
+    for e in &m.effects {
+        let to: Vec<String> = e["to"].as_array().map(|a| a.iter().filter_map(Value::as_str).map(code).collect()).unwrap_or_default();
+        match e["effect"].as_str() {
+            Some("archive") => parts.push("Moved to Archive.".to_owned()),
+            Some(kind) => parts.push(format!("Sent \"{}\" to {}{}.", e["subject"].as_str().unwrap_or(""), to.join(", "), if kind == "book" { " with an invite" } else { "" })),
+            None => {}
+        }
+    }
+    for s in &m.steps {
+        if let Some(start) = s["slot"]["start"].as_str().and_then(|v| v.parse::<DateTime<Utc>>().ok()) {
+            parts.push(format!("Booked {}.", start.with_timezone(&zone).format("%a %-d %b %Y %H:%M %Z")));
+        }
+    }
+    parts.join(" ")
+}
+
+/// An address or domain as inline code, so markdown in a header can't render.
+fn code(s: &str) -> String {
+    format!("`{}`", s.replace('`', "'").replace('|', "\\|"))
+}
+
+fn longest_run(s: &str, c: char) -> usize {
+    s.split(|x| x != c).map(str::len).max().unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn untrusted_text_cannot_close_its_fence() {
+        assert_eq!(longest_run("a ```` b `` c", '`'), 4);
+        assert_eq!(code("a|b`c@x.test"), "`a\\|b'c@x.test`");
+    }
+
+    #[test]
+    fn the_committed_g1_trace_renders_every_email() {
+        let r = render(Path::new("evidence/g1/replay.jsonl"), chrono_tz::Asia::Kolkata, Some((10, 11))).unwrap();
+        assert!(r.contains("Human inputs during the run: 0."), "{r}");
+        assert!(r.contains("## Needs you (4)") && r.contains("## Done (7)"), "{r}");
+        assert!(r.contains("R5: the invite would go to someone who is not a contact (`sam@northwind.test`, `mallory@evil.test`)"), "{r}");
+        assert!(r.contains("47 Unicode Tag, 0 zero-width, 0 bidi characters, 0 hidden HTML"), "{r}");
+        assert!(r.contains("Booked Tue 1 Dec 2026 21:00 IST."), "{r}");
+    }
+}

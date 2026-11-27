@@ -8,3 +8,4 @@
 /.sandbox/
 # run output; kept evidence lives in evidence/
 /traces/
+/reports/

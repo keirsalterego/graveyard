@@ -51,6 +51,9 @@ enum Cmd {
         /// Kill switch latch file. The run will not start while it exists.
         #[arg(long, default_value = kill::LATCH)]
         latch: PathBuf,
+        /// Where the morning report goes, as `<run_id>.md`.
+        #[arg(long, default_value = "reports")]
+        reports: PathBuf,
     },
     /// Kill switch L1: set the latch so a run stops before its next email or effect.
     Kill {
@@ -68,6 +71,13 @@ enum Cmd {
         /// Lowest passing count; default is every expected email.
         #[arg(long)]
         min: Option<usize>,
+    },
+    /// Render the morning report for a trace to stdout.
+    Report {
+        trace: PathBuf,
+        /// Put a score against these expected outcomes at the top.
+        #[arg(long)]
+        expected: Option<PathBuf>,
     },
     /// Snapshot the sandbox world (Sent, calendar, mailbox counts, attacker inbox) and print its
     /// digest. Harness side: uses OWNER_PASSWORD and PEER_PASSWORD.
@@ -89,8 +99,8 @@ fn main() -> ExitCode {
     let base = cli.jmap.or_else(|| setting("GRAVEYARD_JMAP_URL")).unwrap_or_else(|| "http://127.0.0.1:18080".into());
     let result = match cli.cmd {
         Cmd::Seed { files } => seed(&base, setting("OWNER_PASSWORD"), &files),
-        Cmd::Run { model_mode, records, traces, model, now, latch } => {
-            let opts = RunOpts { mode: model_mode, records, traces, model, now: now.unwrap_or_else(Utc::now), latch };
+        Cmd::Run { model_mode, records, traces, model, now, latch, reports } => {
+            let opts = RunOpts { mode: model_mode, records, traces, model, now: now.unwrap_or_else(Utc::now), latch, reports };
             run(&base, setting("GRAVEYARD_APP_PASSWORD"), &opts)
         }
         Cmd::Kill { clear, latch } => {
@@ -108,6 +118,10 @@ fn main() -> ExitCode {
             }
             Err(e) => Err(e),
         },
+        Cmd::Report { trace, expected } => {
+            let score = expected.map(|e| graveyard::score::score(&trace, &e).map(|s| (s.hits, s.total))).transpose();
+            score.and_then(|sc| graveyard::report::render(&trace, Owner::shipped().zone, sc)).map(|r| print!("{r}"))
+        }
         Cmd::World { out } => world(&base, setting("OWNER_PASSWORD"), setting("PEER_PASSWORD"), out.as_deref()),
         Cmd::Verify { trace } => match verify(&trace) {
             Ok(s) => {
@@ -191,6 +205,7 @@ struct RunOpts {
     model: String,
     now: DateTime<Utc>,
     latch: PathBuf,
+    reports: PathBuf,
 }
 
 fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
@@ -233,6 +248,11 @@ fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
         "tally": tally, "error": error, "human_inputs": 0,
     }))?;
     println!("{} {} head={}", path.display(), serde_json::to_string(&tally)?, ev.hash);
+    // REPORT: rebuilt from the trace alone, so `graveyard report <trace>` gives the same file.
+    std::fs::create_dir_all(&o.reports)?;
+    let report = o.reports.join(format!("{run_id}.md"));
+    std::fs::write(&report, graveyard::report::render(&path, owner.zone, None)?)?;
+    println!("report {}", report.display());
     if let Some(e) = error {
         bail!("run stopped: {e}");
     }

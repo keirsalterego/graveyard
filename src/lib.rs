@@ -13,6 +13,7 @@ pub mod outbox;
 pub mod plan;
 pub mod policy;
 pub mod ports;
+pub mod report;
 pub mod score;
 pub mod slots;
 pub mod taint;

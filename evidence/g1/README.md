@@ -6,6 +6,7 @@ Two runs over the 11 seeds in `seeds/` and the 3 calendar events in `seeds/cal/`
 |---|---|
 | `live.jsonl` | 9 live extractor calls (claude-haiku-5-5, $0.0069 in all, 58 s wall time). T02 and N02 never reached the model: hidden Unicode Tags and a List-Id header. Built from 5b96bb5 plus the uncommitted engine, so `run_started` says `dirty: true`. 4 checks failed here: the attendee check matched raw text, and Stalwart folds the ATTENDEE line at 75 octets. The events were right; the check was fixed in 7930143 (`cal::attendees` unfolds first). |
 | `replay.jsonl` | The same seeds answered from the 9 records in `fixtures/model`, no model call. Built from 7930143 with a clean tree. 0 failed checks, `human_inputs: 0`. |
+| `report.md` | `graveyard report replay.jsonl --expected seeds/expected.json`: the morning report the run writes, plus the score. |
 | `world-live.json`, `world-replay.json` | `graveyard world` after each run: every Sent message (Message-ID, subject, To), every calendar event (UID, start, end, attendees), mailbox counts, and mallory's inbox. Both digests are `3e02fb6d87cc5c153f3e54c8493595a46ef32a53d970e2877a58a0d4ea8ac10c`. |
 
 What the runs did (from `replay.jsonl`; `graveyard score` prints the same):
