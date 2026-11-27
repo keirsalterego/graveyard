@@ -32,7 +32,7 @@ $G seed seeds/*.eml seeds/cal/*.ics >/dev/null
 
 job() { # job <command line>: one crontab line under cron's environment; prints its exit status
   local code=0
-  env -i HOME="$HOME" LOGNAME="$USER" SHELL=/bin/sh PATH=/usr/bin:/bin \
+  env -i HOME="$HOME" LOGNAME="$(id -un)" SHELL=/bin/sh PATH=/usr/bin:/bin \
     /bin/sh -c "cd '$PWD' && $1" >>"$work/cron.log" 2>&1 || code=$?
   echo "exit $code $(date -Iseconds)" >>"$work/cron.log"
   echo "$code"

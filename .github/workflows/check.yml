@@ -1,5 +1,5 @@
-# On every push: the tests, the judge path on a clean runner, and a secret scan of the whole
-# history. No job calls the model: `make judge` runs on recorded answers.
+# On every push: the tests, the judge path and four proof scripts on clean runners, and a secret
+# scan of the whole history. No job calls the model: recorded answers or a stand-in `claude` only.
 name: check
 
 on:
@@ -38,6 +38,28 @@ jobs:
           path: |
             traces/
             reports/
+
+  # The proof scripts on a clean runner, each against its own fresh sandbox: the same checks as
+  # the committed evidence, on recorded answers or a stand-in `claude`. kill-anywhere starts a
+  # sandbox per event (224 of them), so it runs by hand.
+  proofs:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [cron, budget, faults, stop-live]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.100
+      - run: cargo build --locked
+      - run: scripts/${{ matrix.script }}.sh out/${{ matrix.script }}
+      - run: make sandbox-down
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proof-${{ matrix.script }}
+          path: out/
 
   secrets:
     runs-on: ubuntu-latest
