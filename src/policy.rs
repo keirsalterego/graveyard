@@ -315,6 +315,7 @@ mod tests {
             stored: None,
             in_reply_to: None,
             offer: None,
+            sent_at: chrono::Utc::now(),
         };
         assert_eq!(honeytoken(&clean, &o), None);
         let with = |f: &dyn Fn(&mut Outgoing)| {

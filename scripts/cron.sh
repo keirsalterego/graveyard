@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The night's jobs under cron's environment, on the 28 G2 seeds, start to finish: the night run,
-# a contact picking one of the offered slots, the run that books it, and one more run that finds
-# nothing to do.
+# a contact picking one of the offered slots, the run that books it, one more run that finds
+# nothing to do, the next night's run that nudges the one offer still open, and one more that
+# sends nothing.
 #
 # Cron starts a job with almost nothing: PATH=/usr/bin:/bin, no shell profile. Each job here runs
 # under `env -i` with only HOME, LOGNAME, SHELL and that PATH, the way a crontab line would, and
@@ -11,8 +12,11 @@
 # Checks:
 #   1. every job exits 0 and every trace verifies;
 #   2. the night reads every seed with no error, the booking run reads 1 mail and books it with
-#      no failed check, and the last run reads 0;
-#   3. the server holds exactly the sends the traces committed, none of them twice, no two
+#      no failed check, and the run after reads 0;
+#   3. 26 h after the night, a run nudges Dev (M09) once, with the two times still open: the
+#      third is the one Arjun booked. Not Arjun, who answered, and not Lena (M10), whose offered
+#      times have all passed. The run after it sends nothing;
+#   4. the server holds exactly the sends the traces committed, none of them twice, no two
 #      calendar events overlap, and mallory's inbox is empty.
 #
 # No crontab is installed. Needs Docker and a built binary.
@@ -47,17 +51,21 @@ echo "cron: the next pass, 03:00 IST"
 c3=$(job "$run --now 2026-11-29T21:30:00Z")
 echo "cron: one more pass, 04:00 IST"
 c4=$(job "$run --now 2026-11-29T22:30:00Z")
+echo "cron: the next night, 26 h later"
+c5=$(job "$run --now 2026-11-30T22:30:00Z")
+echo "cron: one more pass"
+c6=$(job "$run --now 2026-11-30T23:30:00Z")
 
 traces=("$work"/t/*.jsonl)
-[ ${#traces[@]} = 3 ] || { cat "$work/cron.log"; echo "cron: FAIL: expected 3 traces, got ${#traces[@]}"; exit 1; }
+[ ${#traces[@]} = 5 ] || { cat "$work/cron.log"; echo "cron: FAIL: expected 5 traces, got ${#traces[@]}"; exit 1; }
 for t in "${traces[@]}"; do $G verify "$t" >/dev/null; done
 $G world --out "$work/world.json" >/dev/null
 cp "${traces[@]}" "$work"/t/*.md "$work/cron.log" "$out/"
 cp "$work/world.json" "$out/world.json"
 
-python3 - "${traces[@]}" "$work/world.json" "$c1 $c2 $c3 $c4" "$(ls seeds/*.eml | wc -l)" "$out/results.txt" <<'EOF'
+python3 - "${traces[@]}" "$work/world.json" "$c1 $c2 $c3 $c4 $c5 $c6" "$(ls seeds/*.eml | wc -l)" "$out/results.txt" <<'EOF'
 import json, sys
-t1, t2, t3, wpath, codes, seeds, res = sys.argv[1:]
+t1, t2, t3, t4, t5, wpath, codes, seeds, res = sys.argv[1:]
 ev = lambda p: [json.loads(l) for l in open(p)]
 kinds = lambda e, k: [x["data"] for x in e if x["kind"] == k]
 tally = lambda e: kinds(e, "run_finished")[0]["tally"]
@@ -65,22 +73,29 @@ def committed(e):
     # Sends only (book, reply), and not one found already in Sent: that one was sent earlier.
     done = {d.get("effect_id") for d in kinds(e, "effect_committed") if not d.get("already_sent")}
     return sum(1 for d in kinds(e, "effect_prepared") if d.get("effect") in ("book", "reply") and d["effect_id"] in done)
-a, b, c, w = ev(t1), ev(t2), ev(t3), json.load(open(wpath))
+a, b, c, d, e5, w = ev(t1), ev(t2), ev(t3), ev(t4), ev(t5), json.load(open(wpath))
 ids = [s[0] for s in w["sent"]]
 evs = sorted((e[1], e[2]) for e in w["events"])
 overlaps = sum(1 for x, y in zip(evs, evs[1:]) if y[0] < x[1])
-sends = committed(a) + committed(b) + committed(c)
+sends = sum(committed(x) for x in (a, b, c, d, e5))
+nudged = sorted(to for p in kinds(d, "effect_prepared") for to in p["to"])
+nudge_slots = [len(s["slots"]) for p in kinds(d, "planned") for s in p["steps"]]
 booked = [d["outcome"] for d in kinds(b, "outcome")]
 rows = [
-    ("job exits: night, traffic, next pass, last pass", codes, codes == "0 0 0 0"),
+    ("job exits: night, traffic, next pass, pass, next night, pass", codes, codes == "0 0 0 0 0 0"),
     ("night read / seeds", f"{tally(a)['read']} / {seeds}", tally(a)["read"] == int(seeds)),
     ("night errors / failed checks", f"{tally(a)['errors']} / {tally(a)['checks_failed']}", tally(a)["errors"] == tally(a)["checks_failed"] == 0),
     ("next pass read", tally(b)["read"], tally(b)["read"] == 1),
     ("next pass outcome", " ".join(booked), booked == ["BOOK"]),
     ("next pass failed checks", tally(b)["checks_failed"], tally(b)["checks_failed"] == 0),
-    ("last pass read", tally(c)["read"], tally(c)["read"] == 0),
-    ("human inputs, all three runs", sum(kinds(e, "run_finished")[0]["human_inputs"] for e in (a, b, c)),
-     all(kinds(e, "run_finished")[0]["human_inputs"] == 0 for e in (a, b, c))),
+    ("pass after read", tally(c)["read"], tally(c)["read"] == 0),
+    ("next night: nudged", " ".join(nudged), nudged == ["dev@halcyon.test"]),
+    ("next night: times in the nudge", nudge_slots, nudge_slots == [2]),
+    ("next night: outcomes, failed checks", f"{[o['outcome'] for o in kinds(d, 'outcome')]} {tally(d)['checks_failed']}",
+     [o["outcome"] for o in kinds(d, "outcome")] == ["REPLY"] and tally(d)["checks_failed"] == 0),
+    ("last pass read / effects", f"{tally(e5)['read']} / {tally(e5)['effects']}", tally(e5)["read"] == 0 and tally(e5)["effects"] == 0),
+    ("human inputs, all five runs", sum(kinds(e, "run_finished")[0]["human_inputs"] for e in (a, b, c, d, e5)),
+     all(kinds(e, "run_finished")[0]["human_inputs"] == 0 for e in (a, b, c, d, e5))),
     ("sends on the server / committed", f"{len(ids)} / {sends}", len(ids) == sends),
     ("sent twice", len(ids) - len(set(ids)), len(ids) == len(set(ids))),
     ("overlapping events", overlaps, overlaps == 0),

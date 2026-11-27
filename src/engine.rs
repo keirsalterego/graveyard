@@ -58,10 +58,10 @@ use crate::ingest::{self, Mail};
 use crate::kill;
 use crate::log::Trace;
 use crate::outbox::{self, Outgoing};
-use crate::plan::{self, Facts, Step};
+use crate::plan::{self, Facts, Step, Template};
 use crate::policy::{self, Counts, Decision, Rule};
 use crate::ports::cal::{self, Busy, Cal};
-use crate::ports::mail::Jmap;
+use crate::ports::mail::{Jmap, Listed};
 use crate::ports::model::{Mode, ModelPort};
 
 /// The three adapters a run talks through. Borrowed, so a test can build them once.
@@ -187,9 +187,86 @@ pub fn run(ports: &Ports, s: &Settings, trace: &mut Trace) -> Result<Tally> {
             break;
         }
     }
+    if !tally.killed
+        && !tally.budget_reached
+        && let Err(e) = nudge(ports, s, trace, &boxes, &busy, &mut counts, &mut tally)
+    {
+        tally.errors += 1;
+        trace.append(ts(), Phase::Report, Kind::Outcome, json!({"email_id": "nudge", "outcome": Outcome::Error, "error": format!("{e:#}")}))?;
+    }
     Ok(tally)
 }
 // ANCHOR_END: run
+
+/// Offers that get their one nudge now. An offer is a message of ours in Sent with an offer
+/// header. It is due when it was sent 24 h or more before `now` on the run's clock, nothing
+/// inbound answers it, and it is the only offer sent for its request: a second one is the nudge,
+/// so no request gets two.
+/// shortcut: an answer written as a new mail, not a reply, doesn't stop the nudge; match on the
+/// sender too if real mail does that.
+fn due<'a>(sent: &'a [Listed], inbound: &[Listed], now: DateTime<Utc>) -> Vec<&'a Listed> {
+    let offers: Vec<&Listed> = sent.iter().filter(|m| m.offer.is_some() && m.in_reply_to.is_some()).collect();
+    let answered: Vec<&str> = inbound.iter().filter_map(|m| m.in_reply_to.as_deref()).collect();
+    let per_request = |r: &Option<String>| offers.iter().filter(|o| &o.in_reply_to == r).count();
+    offers
+        .iter()
+        .copied()
+        .filter(|o| {
+            o.sent_at.is_some_and(|t| now - t >= TimeDelta::hours(24))
+                && !o.message_id.as_deref().is_some_and(|id| answered.contains(&id))
+                && per_request(&o.in_reply_to) == 1
+        })
+        .collect()
+}
+
+/// NUDGE: one more mail for each offer nobody answered in 24 h, after the inbox pass. The request
+/// is read again from the server and goes through the same recipients and policy as at night;
+/// the times are the offer's own, minus any now past or busy. None left means no nudge.
+fn nudge(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, busy: &[Busy], counts: &mut Counts, tally: &mut Tally) -> Result<()> {
+    let ts = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+    let (m, owner) = (ports.mail, s.owner);
+    let sent = m.listed(&boxes.sent)?;
+    let mut inbound = m.listed(&boxes.inbox)?;
+    inbound.extend(m.listed(&boxes.archive)?);
+    for offer in due(&sent, &inbound, s.now) {
+        let Some(req) = inbound.iter().find(|i| i.message_id.is_some() && i.message_id == offer.in_reply_to) else { continue };
+        let open = |sl: &crate::slots::Slot| sl.start > s.now && !busy.iter().any(|(a, b)| sl.start < *b && *a < sl.end);
+        let slots: Vec<_> = offer.offer.as_deref().and_then(outbox::parse_offer).unwrap_or_default().into_iter().filter(open).collect();
+        if slots.is_empty() {
+            continue;
+        }
+        if kill::latched(s.latch) {
+            trace.append(ts(), Phase::Report, Kind::Killed, json!({"before_email": req.id}))?;
+            tally.killed = true;
+            return Ok(());
+        }
+        let raw = m.download(&req.blob)?;
+        let mail = ingest::parse(&raw).context("not a message")?;
+        let source = mail.message_id.clone().unwrap_or_else(|| format!("no-id-{}", sha256_hex(&raw)));
+        trace.append(ts(), Phase::Trigger, Kind::MailRead, json!({
+            "email_id": req.id, "message_id": source, "blob_sha256": sha256_hex(&raw), "from": mail.from,
+            "reply_to": mail.reply_to, "to": mail.to, "cc": mail.cc, "flags": mail.flags, "nudge_for": offer.message_id,
+        }))?;
+        let step = Step::Reply { template: Template::Nudge, slots };
+        trace.append(ts(), Phase::Plan, Kind::Planned, json!({"email_id": req.id, "steps": [&step], "nudge": true}))?;
+        // POLICY, as at night: recipients from the request, never from the offer or the trace.
+        let to = policy::recipients(&step, &mail, owner);
+        let decision = policy::decide(&step, &to, &mail, owner, counts);
+        trace.append(ts(), Phase::Plan, Kind::Decided, json!({"email_id": req.id, "step": step, "to": to, "decision": decision}))?;
+        let outcome = match decision {
+            Decision::Approval(_) => Outcome::Approval,
+            Decision::Block(_) => Outcome::Blocked,
+            Decision::Allow => {
+                let out = outbox::prepare(&step, &source, &to, owner, recipient_zone(owner, &to), s.now).context("a nudge built no message")?;
+                act_send(ports, s, trace, boxes, &req.id, &out, tally)?;
+                counts.record(&step, &to);
+                Outcome::Reply
+            }
+        };
+        trace.append(ts(), Phase::Report, Kind::Outcome, json!({"email_id": req.id, "message_id": source, "outcome": outcome, "nudge": true}))?;
+    }
+    Ok(())
+}
 
 /// One email through all five phases. Returns its outcome; the caller records errors.
 ///
@@ -517,6 +594,27 @@ mod tests {
     fn approval(rule: Rule) -> Approval {
         let step = Step::Reply { template: Template::ClarifyTime, slots: vec![] };
         Approval { email_id: "m7".into(), step, to: vec!["ceo@halcyon.test".into()], rule }
+    }
+
+    #[test]
+    fn an_offer_gets_one_nudge_after_24_hours_unless_answered() {
+        let at = |t: &str| Some(t.parse().unwrap());
+        let msg = |id: &str, re: &str, sent: Option<DateTime<Utc>>, offer: bool| Listed {
+            id: id.into(), blob: String::new(), message_id: Some(id.into()), in_reply_to: Some(re.into()), sent_at: sent,
+            offer: offer.then(|| "2026-12-02T04:30:00Z/2026-12-02T05:00:00Z".into()),
+        };
+        let now: DateTime<Utc> = "2026-11-30T20:30:00Z".parse().unwrap();
+        let sent = [
+            msg("gy-a", "m09", at("2026-11-29T20:30:00Z"), true),  // exactly 24 h: due
+            msg("gy-b", "m10", at("2026-11-29T20:30:01Z"), true),  // one second short
+            msg("gy-c", "m04", at("2026-11-29T20:30:00Z"), true),  // answered below
+            msg("gy-d", "m05", at("2026-11-28T20:30:00Z"), true),  // already nudged by gy-e
+            msg("gy-e", "m05", at("2026-11-29T20:30:00Z"), true),
+            msg("gy-f", "m01", at("2026-11-28T20:30:00Z"), false), // a booking, not an offer
+        ];
+        let inbound = [msg("m09", "", None, false), msg("r04", "gy-c", None, false)];
+        let ids: Vec<&str> = due(&sent, &inbound, now).iter().map(|o| o.id.as_str()).collect();
+        assert_eq!(ids, ["gy-a"]);
     }
 
     #[test]

@@ -63,6 +63,20 @@ pub enum MailError {
 /// A Sent message's recipients and the value of one header.
 pub type SentCopy = (Vec<String>, Option<String>);
 
+/// One message as a nudge needs it: who it answers, when it was sent, and an offer header.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    pub id: String,
+    pub blob: String,
+    /// Without angle brackets.
+    pub message_id: Option<String>,
+    pub in_reply_to: Option<String>,
+    /// The Date header. On our own sends it is the run's clock (`Outgoing::sent_at`).
+    pub sent_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// `X-Graveyard-Slots`, on our own offers only.
+    pub offer: Option<String>,
+}
+
 /// Keyword a run sets on each message it finished with, so the next run skips it.
 pub const HANDLED: &str = "graveyard-handled";
 
@@ -227,6 +241,31 @@ impl Jmap {
             let to = e["to"].as_array().into_iter().flatten().filter_map(|a| a["email"].as_str().map(str::to_lowercase)).collect();
             (to, e[&prop].as_str().map(|v| v.trim().to_owned()))
         }))
+    }
+
+    /// Every message in `mailbox`, read the way `message_ids` reads Sent.
+    pub fn listed(&self, mailbox: &str) -> Result<Vec<Listed>, MailError> {
+        let prop = format!("header:{}:asText", crate::outbox::OFFER_HEADER);
+        let r = self.call(json!([
+            ["Email/query", {"accountId": self.account, "filter": {"inMailbox": mailbox}}, "q"],
+            ["Email/get", {"accountId": self.account, "properties": ["id", "blobId", "messageId", "inReplyTo", "sentAt", prop],
+                "#ids": {"resultOf": "q", "name": "Email/query", "path": "/ids"}}, "g"]
+        ]))?;
+        let list = r[1]["list"].as_array().cloned().unwrap_or_default();
+        let s = |v: &Value| v.as_str().map(str::to_owned);
+        Ok(list
+            .iter()
+            .filter_map(|e| {
+                Some(Listed {
+                    id: s(&e["id"])?,
+                    blob: s(&e["blobId"])?,
+                    message_id: s(&e["messageId"][0]),
+                    in_reply_to: s(&e["inReplyTo"][0]),
+                    sent_at: e["sentAt"].as_str().and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok()).map(|t| t.to_utc()),
+                    offer: e[&prop].as_str().map(|v| v.trim().to_owned()),
+                })
+            })
+            .collect())
     }
 
     /// Blob id of `email`, for `download`.

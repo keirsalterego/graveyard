@@ -110,6 +110,8 @@ pub enum Template {
     ClarifyTime,
     /// Says whether `day` has a free half hour. States the calendar, offers nothing.
     DayAnswer { day: NaiveDate, free: bool },
+    /// Asks once more about an offer nobody answered in 24 h: the times still open from it.
+    Nudge,
 }
 
 /// Why a mail was left for the owner. Shown in the morning report's "Needs you" list.

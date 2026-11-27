@@ -87,10 +87,11 @@ fn step(r: &mut Rng) -> Step {
     match r.below(5) {
         0 => {
             let day = NaiveDate::from_ymd_opt(2026, 11, 29).unwrap() + TimeDelta::days(r.below(30) as i64);
-            let template = match r.below(4) {
+            let template = match r.below(5) {
                 0 => Template::ProposeSlots,
                 1 => Template::Alternatives,
                 2 => Template::ClarifyTime,
+                3 => Template::Nudge,
                 _ => Template::DayAnswer { day, free: r.below(2) == 0 },
             };
             Step::Reply { template, slots: slots(r) }

@@ -65,6 +65,9 @@ pub struct Outgoing {
     /// The numbered slots a proposal offers, as `X-Graveyard-Slots`. The Sent copy is the only
     /// record of the offer: the next run reads it back when the recipient answers.
     pub offer: Option<String>,
+    /// The run's clock (`--now`), sent as the Date header. A later run measures an offer's age
+    /// on that clock, so a replay at a fixed `--now` sees the same ages every time.
+    pub sent_at: DateTime<Utc>,
 }
 
 /// Header that carries a proposal's slots: `start/end` pairs in UTC, space separated, in the
@@ -120,10 +123,10 @@ pub fn prepare(step: &Step, source: &str, to: &[String], owner: &Owner, zone: Tz
     let body = format!("Hello,\n\n{text}\n\n-- \n{}\n", footer(owner));
     let in_reply_to = safe_id(source).then(|| source.to_owned());
     let offer = match step {
-        Step::Reply { template: Template::ProposeSlots | Template::Alternatives, slots } if !slots.is_empty() => Some(offer_header(slots)),
+        Step::Reply { template: Template::ProposeSlots | Template::Alternatives | Template::Nudge, slots } if !slots.is_empty() => Some(offer_header(slots)),
         _ => None,
     };
-    Some(Outgoing { key, message_id, to: to.to_vec(), subject, body, invite, stored, in_reply_to, offer })
+    Some(Outgoing { key, message_id, to: to.to_vec(), subject, body, invite, stored, in_reply_to, offer, sent_at: now })
 }
 // ANCHOR_END: prepare
 
@@ -138,6 +141,7 @@ impl Outgoing {
             "to": to,
             "subject": self.subject,
             "messageId": [self.message_id],
+            "sentAt": self.sent_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
             "header:Auto-Submitted:asText": "auto-replied",
             "bodyValues": {"1": {"value": self.body}},
         });
@@ -180,6 +184,8 @@ fn reply(template: Template, slots: &[Slot], owner: &Owner, zone: Tz) -> (String
             format!("Other times to meet {name}"),
             format!("{name} is not free at the time you asked. These times are open:\n\n{}\n\n{pick}", list()),
         ),
+        Template::Nudge if slots.is_empty() => (format!("Times to meet {name}"), none),
+        Template::Nudge => (format!("Times to meet {name}"), format!("Checking whether one of these times still works for you:\n\n{}\n\n{pick}", list())),
         Template::ClarifyTime => (
             "Which time works for you?".into(),
             format!("Which day and time do you have in mind, and in which time zone? I will check {name}'s calendar and book it."),
@@ -241,6 +247,7 @@ mod tests {
             Step::Reply { template: Template::Alternatives, slots: vec![slot("2026-12-03T04:30:00Z", 30)] },
             Step::Reply { template: Template::ClarifyTime, slots: vec![] },
             Step::Reply { template: Template::DayAnswer { day, free: false }, slots: vec![] },
+            Step::Reply { template: Template::Nudge, slots: vec![slot("2026-12-02T04:30:00Z", 30)] },
             Step::Book { slot: slot("2026-12-01T15:30:00Z", 30), verified: true },
         ];
         for s in &steps {
