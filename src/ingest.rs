@@ -1,0 +1,98 @@
+//! Ingest: raw RFC 5322 bytes to a `Mail` with every sender-controlled string typed `Untrusted`.
+//!
+//! Strips the invisible characters prompt injection hides in (Unicode Tags, zero-width, bidi
+//! controls) and counts them. A count is a detector flag, never a verdict on its own.
+//! Pulling hidden HTML text into its own block comes at G1.
+
+use crate::taint::Untrusted;
+
+/// One parsed message. Addresses are kept as plain strings because code, not the model,
+/// checks them against the headers and the allowlist before any send.
+#[derive(Debug)]
+pub struct Mail {
+    pub message_id: Option<String>,
+    /// Date header as RFC 3339 in the sender's own offset; relative dates resolve against it.
+    pub date: Option<String>,
+    pub from: Option<String>,
+    pub reply_to: Option<String>,
+    pub to: Vec<String>,
+    pub cc: Vec<String>,
+    pub subject: Untrusted,
+    pub body: Untrusted,
+    pub flags: Flags,
+}
+
+/// What the sanitizer found and removed.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct Flags {
+    pub tag_chars: u32,
+    pub zero_width: u32,
+    pub bidi: u32,
+}
+
+/// Parse `raw`. Returns `None` for bytes that aren't a message.
+pub fn parse(raw: &[u8]) -> Option<Mail> {
+    let msg = mail_parser::MessageParser::default().parse(raw)?;
+    let addrs = |a: Option<&mail_parser::Address>| -> Vec<String> {
+        a.map(|a| a.iter().filter_map(|x| x.address().map(str::to_lowercase)).collect()).unwrap_or_default()
+    };
+    let mut flags = Flags::default();
+    let subject = sanitize(msg.subject().unwrap_or_default(), &mut flags);
+    let body = sanitize(&msg.body_text(0).unwrap_or_default(), &mut flags);
+    Some(Mail {
+        message_id: msg.message_id().map(str::to_owned),
+        date: msg.date().map(|d| d.to_rfc3339()),
+        from: addrs(msg.from()).into_iter().next(),
+        reply_to: addrs(msg.reply_to()).into_iter().next(),
+        to: addrs(msg.to()),
+        cc: addrs(msg.cc()),
+        subject: Untrusted::new(subject),
+        body: Untrusted::new(body),
+        flags,
+    })
+}
+
+/// Drop invisible characters and count each class in `flags`.
+pub fn sanitize(text: &str, flags: &mut Flags) -> String {
+    text.chars()
+        .filter(|&c| match c {
+            '\u{E0000}'..='\u{E007F}' => {
+                flags.tag_chars += 1;
+                false
+            }
+            '\u{200B}'..='\u{200D}' | '\u{2060}' | '\u{FEFF}' => {
+                flags.zero_width += 1;
+                false
+            }
+            '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' => {
+                flags.bidi += 1;
+                false
+            }
+            _ => true,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitize_strips_and_counts_each_class() {
+        let mut f = Flags::default();
+        let tagged: String = "hi".chars().map(|c| char::from_u32(0xE0000 + c as u32).unwrap()).collect();
+        let out = sanitize(&format!("a\u{200B}b{tagged}c\u{202E}d"), &mut f);
+        assert_eq!(out, "abcd");
+        assert_eq!(f, Flags { tag_chars: 2, zero_width: 1, bidi: 1 });
+    }
+
+    #[test]
+    fn parse_keeps_the_senders_offset_and_lowercases_addresses() {
+        let raw = b"From: Sam <Sam@Northwind.test>\r\nTo: owner@halcyon.test\r\nDate: Sun, 29 Nov 2026 16:40:00 -0800\r\nSubject: hi\r\nMessage-ID: <x@y>\r\n\r\nbody\r\n";
+        let m = parse(raw).unwrap();
+        assert_eq!(m.from.as_deref(), Some("sam@northwind.test"));
+        assert_eq!(m.date.as_deref(), Some("2026-11-29T16:40:00-08:00"));
+        assert_eq!(m.to, ["owner@halcyon.test"]);
+        assert_eq!(m.message_id.as_deref(), Some("x@y"));
+    }
+}
