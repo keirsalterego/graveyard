@@ -2,11 +2,33 @@
 //!
 //! Bodies come only from the templates below, filled with typed values: slot times, the
 //! owner's and contacts' names from config, and dates. No sender or model text is rendered.
-//! Every body ends with the AI disclosure footer (R1); `render` is the only way to build one.
+//! Every body and invite ends with the AI disclosure footer (R1). The engine sends only what
+//! [`prepare`] built, and `prepare` adds the footer to both.
+//!
+//! # Exactly once, without a database
 //!
 //! Each effect has an idempotency key, sha256 of the source Message-ID, the step kind and its
 //! arguments. Our Message-ID and the calendar resource name are derived from the key, so a
 //! retry finds the first attempt (in Sent, or as a 412 on PUT) instead of sending twice.
+//!
+//! ```text
+//! key        = sha256("<source Message-ID>\n<step as JSON>")[..32 hex]
+//! Message-ID = gy-<key>@halcyon.test
+//! event      = /dav/cal/owner%40halcyon.test/default/<key>.ics
+//! ```
+//!
+//! The server is the record. A run that crashed after the send but before `effect_committed`
+//! leaves no local state to repair: the next run builds the same key, finds the Message-ID in
+//! Sent and logs `already_sent: true`. `evidence/approve/` shows a second approval of the same
+//! step sending nothing.
+//!
+//! # Multi-turn scheduling
+//!
+//! A proposal carries its slots in an `X-Graveyard-Slots` header on our Sent copy. When the
+//! contact answers "2 works", the engine reads the offer back from Sent, never from the reply,
+//! so a reply that rewrites the slot list changes nothing.
+//!
+//! Test: `outbox::tests::every_outbound_body_and_invite_carries_the_footer`.
 
 use chrono::{DateTime, Utc};
 use chrono_tz::Tz;
@@ -24,16 +46,21 @@ const FOOTER: &str = "Sent by Graveyard Shift, an AI assistant working for {name
 /// One outbound message, ready for `Jmap::submit`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Outgoing {
+    /// Idempotency key: 32 hex characters of sha256 over the source Message-ID and the step.
     pub key: String,
     /// Without angle brackets, as JMAP stores it.
     pub message_id: String,
+    /// From `policy::recipients`, never from the model.
     pub to: Vec<String>,
+    /// From the template, never from the inbound subject.
     pub subject: String,
+    /// Template text, then the R1 footer.
     pub body: String,
     /// `METHOD:REQUEST` calendar part for a booking.
     pub invite: Option<String>,
     /// The stored calendar object for a booking (no METHOD), PUT as `<key>.ics`.
     pub stored: Option<String>,
+    /// The inbound Message-ID, when it is safe to echo into a header (`safe_id`).
     pub in_reply_to: Option<String>,
     /// The numbered slots a proposal offers, as `X-Graveyard-Slots`. The Sent copy is the only
     /// record of the offer: the next run reads it back when the recipient answers.
@@ -44,6 +71,7 @@ pub struct Outgoing {
 /// order the body numbers them.
 pub const OFFER_HEADER: &str = "X-Graveyard-Slots";
 
+/// The `X-Graveyard-Slots` value for `slots`.
 pub fn offer_header(slots: &[Slot]) -> String {
     let t = |d: &DateTime<Utc>| d.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     slots.iter().map(|s| format!("{}/{}", t(&s.start), t(&s.end))).collect::<Vec<_>>().join(" ")

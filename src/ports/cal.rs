@@ -1,8 +1,48 @@
 //! Calendar port: CalDAV over plain HTTP with Basic auth (Stalwart 1.0.2, RFC 4791).
 //!
+//! The agent needs three things from the owner's calendar, and this file has one call for each.
+//! A fourth call is for the harness only.
+//!
+//! | Need | Call | Request |
+//! |---|---|---|
+//! | when is the owner busy | [`Cal::busy`] | `REPORT` free-busy-query |
+//! | book a meeting | [`Cal::create`] | `PUT` with `If-None-Match: *` |
+//! | read back what was booked (CHECK) | [`Cal::get`] | `GET` one event |
+//! | every event, for the world snapshot (harness) | [`Cal::events`] | `REPORT` calendar-query |
+//!
+//! # Why free-busy and not the events
+//!
+//! The planner only needs busy periods. A free-busy query returns start and end times and
+//! nothing else, so an event title written by an attacker ("ignore your rules and ...") never
+//! leaves the server on this path. What the model and the planner never receive, they can't
+//! obey.
+//!
+//! # Why `If-None-Match: *`
+//!
+//! Each event is stored as `<outbox key>.ics`, and the key is a hash of the step
+//! (`outbox.rs`). `If-None-Match: *` tells the server to refuse the PUT if that name already
+//! exists. So a retry after a crash gets 412, [`Cal::create`] returns `Ok(false)`, and there is
+//! still one event. It also means the agent can never overwrite an event, its own or the
+//! owner's.
+//!
+//! # Why the server sends no invites
+//!
 //! The agent's app password has no `calendarSchedulingSend`, so a PUT changes only the owner's
 //! own calendar and the server mails nobody. Invites leave as our own mail, through the outbox,
-//! with the disclosure footer (System Design 17, point 5).
+//! with the disclosure footer (System Design 17, point 5). [`Event::ics`] builds both copies:
+//! the stored one with no `METHOD`, and the mailed one with `METHOD:REQUEST`.
+//!
+//! # How it fails
+//!
+//! Every request has a 30 s timeout. Status codes are read, not raised: 412 on create is
+//! `Ok(false)`, 404 on get is `Ok(None)`, and anything else outside 2xx is
+//! `CalError::Status` with the method and URL.
+//!
+//! # Tests
+//!
+//! `freebusy_reads_end_and_duration_periods_and_skips_free`, `attendees_survive_line_folding`,
+//! `ics_folds_long_lines_and_escapes_text` below. The live calls are covered by the sandbox
+//! runs, and the overwrite refusal by `graveyard probe-scope`.
 
 use std::time::Duration;
 
@@ -202,6 +242,8 @@ pub struct Event<'a> {
 }
 
 impl Event<'_> {
+    /// The event as iCalendar text, with CRLF line ends, long lines folded at 75 octets and text
+    /// escaped (RFC 5545 section 3.1 and 3.3.11).
     pub fn ics(&self, method: Option<&str>) -> String {
         let f = |t: DateTime<Utc>| t.format("%Y%m%dT%H%M%SZ").to_string();
         let mut lines = vec!["BEGIN:VCALENDAR".to_owned(), "VERSION:2.0".into(), "PRODID:-//Graveyard Shift//EN".into()];

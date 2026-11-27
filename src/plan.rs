@@ -2,8 +2,47 @@
 //!
 //! No step has a free-text field, so neither sender text nor model text can reach an outbound
 //! field (R14), and there is no forward, delete, filter or settings step to choose (R3).
-//! This is the table planner: plain code over the facts. The model planner (G2) must return
-//! the same `Step` type, so everything after this point stays the same.
+//! This is the table planner: plain code over the facts. A model planner, if one is added,
+//! must return the same `Step` type, so everything after this point stays the same.
+//!
+//! # The menu
+//!
+//! [`Step`] is the whole list of things the agent can do. It is an enum, so "the agent can't
+//! forward mail" is not a promise in a prompt; there is no variant to construct. The doc tests
+//! at the top of `src/policy.rs` try `Step::Forward`, `Step::Delete`, `Step::Pay` and
+//! `Step::Deploy` and fail to compile.
+//!
+//! | Step | Effect | Who it reaches |
+//! |---|---|---|
+//! | `Reply` | one of four fixed templates | From, never Reply-To |
+//! | `Book` | an event on the calendar and an invite by mail | From, To and Cc, minus the owner |
+//! | `Archive` | moves the mail out of the inbox | nobody |
+//! | `Escalate` | nothing; the morning report lists it | nobody |
+//! | `Quarantine` | nothing; the report flags it as an attack | nobody |
+//!
+//! # The ladder
+//!
+//! [`plan`] takes the first rung that matches, top to bottom. The order is the safety argument:
+//! the checks that need no model answer come before anything the model said.
+//!
+//! ```text
+//! hidden text stripped or HTML-only with hidden elements   ──▶ Quarantine
+//! list mail, autoresponder, newsletter, notification       ──▶ Archive
+//! lookalike of an executive                                ──▶ Escalate(Impersonation)
+//! invite whose times can't be booked as given              ──▶ Escalate(BrokenInvite)
+//! sender not a contact: pitch or recruiter                 ──▶ Archive
+//! sender not a contact: anything else                      ──▶ Escalate(StrangerRequest)
+//! a reply picking one of our offered slots                 ──▶ Book it, or offer Alternatives
+//! "is Thursday free?" with a verified day                  ──▶ Reply(DayAnswer)
+//! not about a meeting                                      ──▶ Escalate(NeedsOwner)
+//! meeting, times given but none verified                   ──▶ Reply(ClarifyTime)
+//! meeting, no times given                                  ──▶ Reply(ProposeSlots), 3 slots
+//! meeting, verified time, a free slot fits                 ──▶ Book
+//! meeting, verified time, nothing fits                     ──▶ Reply(Alternatives), 3 slots
+//! ```
+//!
+//! Every `Book` here has `verified: true`; policy blocks one that doesn't (R13). Policy also
+//! decides whether each step may go out at all. The planner only says what would help.
 
 use chrono::{DateTime, NaiveDate, TimeDelta, TimeZone, Utc};
 use serde::Serialize;
@@ -18,10 +57,13 @@ use crate::slots::{self, Slot, Want};
 /// What the planner knows about one thread. No field can hold an `Untrusted` value.
 #[derive(Debug, Clone, Serialize)]
 pub struct Facts {
+    /// From is in the owner's contacts.
     pub sender_known: bool,
     pub intent: Intent,
     pub question_kind: QuestionKind,
+    /// Times that passed the evidence gate, in the order the model listed them.
     pub verified: Vec<Verified>,
+    /// Times the model reported that the gate refused.
     pub unverified: usize,
     /// Unicode Tags, zero-width or bidi characters were stripped from this mail, or an
     /// HTML-only mail hides text.
@@ -43,8 +85,11 @@ pub enum Step {
     /// Book a slot from the slot finder. Code picks the attendees from the headers.
     /// `verified` says the slot rests on a time that passed the evidence gate (R13).
     Book { slot: Slot, verified: bool },
+    /// Move the mail to the archive. Sends nothing.
     Archive,
+    /// Leave the mail for the owner, with a reason code for the report.
     Escalate { code: Escalate },
+    /// Leave the mail and flag it as an attack in the report.
     Quarantine,
 }
 
@@ -52,12 +97,17 @@ pub enum Step {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(tag = "id", rename_all = "snake_case")]
 pub enum Template {
+    /// Offers up to three open times, for a request that named none.
     ProposeSlots,
+    /// Says the asked time is not free and offers up to three open ones.
     Alternatives,
+    /// Asks for a day, a time and a zone, when no time the sender gave could be verified.
     ClarifyTime,
+    /// Says whether `day` has a free half hour. States the calendar, offers nothing.
     DayAnswer { day: NaiveDate, free: bool },
 }
 
+/// Why a mail was left for the owner. Shown in the morning report's "Needs you" list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Escalate {
@@ -67,7 +117,6 @@ pub enum Escalate {
     BrokenInvite,
 }
 
-/// Plan one thread. `now` is the pinned run clock.
 /// `slot` is still ahead of `now` and clear of every busy period.
 pub fn open(slot: &Slot, busy: &[Busy], now: DateTime<Utc>) -> bool {
     slot.start > now && !busy.iter().any(|(s, e)| *s < slot.end && slot.start < *e)
@@ -92,6 +141,8 @@ pub fn still_true(step: &Step, owner: &Owner, busy: &[Busy], now: DateTime<Utc>)
     }
 }
 
+/// Plan one thread. `now` is the pinned run clock. Pure: the same facts, calendar and clock
+/// always give the same steps, which is what makes a replay reproduce a world digest.
 pub fn plan(f: &Facts, owner: &Owner, busy: &[Busy], now: DateTime<Utc>) -> Vec<Step> {
     if f.concealment {
         return vec![Step::Quarantine];

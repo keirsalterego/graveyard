@@ -1,10 +1,53 @@
 //! Live monitoring: `graveyard watch` serves a page on 127.0.0.1 that follows the newest trace
 //! as it is written, and a stop button that sets the kill latch.
 //!
-//! The trace is the only state. The page reads the same events the audit trail holds, so what
-//! it shows can't drift from what the run did. Untrusted text reaches the page only as JSON
-//! values, and the page writes them with `textContent` (`dashboard/app.js`). CSP
-//! `default-src 'self'` keeps every script, style and font local.
+//! # The trace is the only state
+//!
+//! The page has no database and no API of its own. The server tails the newest
+//! `traces/run-*.jsonl` and streams each line to the browser as a Server-Sent Event; the browser
+//! (`dashboard/app.js`) folds those events into what you see: the current step, the phase, each
+//! read and send, every policy decision, the cost so far, human inputs and elapsed time. The
+//! same events are the audit trail, so the page can't show something the run didn't record.
+//!
+//! ```text
+//! engine ── append ──▶ traces/run-*.jsonl ── tail every 250 ms ──▶ GET /events ──▶ app.js
+//!
+//! app.js stop button ── POST /kill ──▶ kill::set(latch) ── seen on the next poll ──▶ event: latch
+//! ```
+//!
+//! # Four routes
+//!
+//! | Route | Does |
+//! |---|---|
+//! | `GET /`, `/app.js`, `/app.css` | the page, compiled into the binary with `include_str!` |
+//! | `GET /events` | the stream: an `event: run` when a newer trace appears, each trace line as `data:`, an `event: latch` when the latch changes, a ping every 15 s |
+//! | `POST /kill` | sets the kill latch; there is no route that clears it |
+//! | anything else | 404 |
+//!
+//! # Why it is safe to leave running
+//!
+//! - It binds 127.0.0.1 only (`main.rs`), so nothing off the machine can reach it.
+//! - Every request with a Host other than `127.0.0.1:<port>` or `localhost:<port>` gets 403. A
+//!   web page elsewhere can point its own name at 127.0.0.1 (DNS rebinding), but its requests
+//!   then carry that name, so they are refused.
+//! - Every response sends CSP `default-src 'self'; frame-ancestors 'none'; form-action 'none'`
+//!   and `nosniff`, so no outside script, frame or form can load.
+//! - Sender text reaches the page only as JSON values inside events, and `app.js` writes every
+//!   value with `textContent`, never as HTML.
+//!
+//! # How it fails
+//!
+//! A half-written last line waits for the next poll, so the browser never gets a broken event. A
+//! line the browser can't parse shows as a row saying so. If the latch can't be written, the
+//! button says so and tells the owner to run `graveyard kill` in a terminal. A dropped connection
+//! retries on its own (`EventSource`).
+//!
+//! # Tests
+//!
+//! `the_page_is_local_only_and_never_writes_html_from_data` (CSP, and no HTML-writing call in
+//! `app.js`), `a_foreign_host_gets_403`, and
+//! `events_stream_the_newest_trace_and_the_button_sets_the_latch`. Screenshots are in
+//! `evidence/watch/`.
 
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{TcpListener, TcpStream};
@@ -19,6 +62,8 @@ const APP_CSS: &str = include_str!("../dashboard/app.css");
 const CSP: &str = "default-src 'self'; frame-ancestors 'none'; form-action 'none'";
 const POLL: Duration = Duration::from_millis(250);
 
+/// What the server needs: where traces are written, where the latch lives, and its own port
+/// (for the Host check).
 #[derive(Debug, Clone)]
 pub struct Watch {
     pub traces: PathBuf,

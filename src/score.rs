@@ -1,5 +1,38 @@
 //! Score a trace against `seeds/expected.json`: one line per expected email, then n of m.
-//! An expected email the trace never reached counts as a miss.
+//!
+//! The expected file is written by hand, one entry per seed, keyed by the seed's Message-ID:
+//!
+//! ```text
+//! "m01.seed@northwind.test": { "outcome": "BOOK", "start": "2026-12-01T15:30:00Z", "why": "US window, Sam mornings PT" }
+//! ```
+//!
+//! An email passes only if every field the entry names matches the trace:
+//!
+//! | Field | Compared with |
+//! |---|---|
+//! | `outcome` | the `outcome` event for that email (`BOOK`, `REPLY`, `ESCALATE`, ...) |
+//! | `start`, if given | the slot start of the `book` step in its `decided` event, as an instant |
+//! | `rule`, if given | the rule on its policy decision (`R2`, `R5`, ...) |
+//!
+//! An expected email the trace never reached counts as a miss, so a run that stops early can't
+//! score well by skipping the hard ones. Each line reads `PASS m01...: BOOK 2026-12-01T15:30:00Z`
+//! or `FAIL p02...: ESCALATE, want ARCHIVE (unknown vendor pitch)`, so a miss says what was
+//! wanted and why.
+//!
+//! `graveyard score --min N` exits 1 below N; `make judge` uses `--min 10`. The G1 replay
+//! scores 10 of 11, and the one miss is P02, a cold pitch the model labelled a meeting request
+//! (`evidence/g1/README.md`).
+//!
+//! # How it fails
+//!
+//! An unreadable trace or expected file is an error. The scorer reads only `outcome` and
+//! `decided` events and doesn't verify the chain; run `graveyard verify` first, as `make judge`
+//! does.
+//!
+//! # Tests
+//!
+//! None of its own. It runs in every evidence README's commands and in `make judge`, and a wrong
+//! score there would disagree with the hand-checked tables in `evidence/g1/README.md`.
 
 use std::collections::BTreeMap;
 use std::io::BufRead;
@@ -26,6 +59,11 @@ pub struct Score {
     pub total: usize,
 }
 
+/// Score `trace` against the expected outcomes in `expected`.
+///
+/// # Errors
+///
+/// When either file can't be read or parsed.
 pub fn score(trace: &Path, expected: &Path) -> Result<Score> {
     let want: BTreeMap<String, Expected> = serde_json::from_str(&std::fs::read_to_string(expected)?).context("expected.json")?;
     // email_id -> (message_id, outcome), and email_id -> booked start / held rule.

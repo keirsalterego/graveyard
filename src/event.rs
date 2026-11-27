@@ -3,6 +3,31 @@
 //! An event's hash is SHA-256 over its canonical JSON with the `hash` field left out:
 //! keys sorted (serde_json's default map is a `BTreeMap`) and no whitespace. Each event
 //! carries the hash of the one before it, so changing any line changes every hash after it.
+//!
+//! # What each kind records
+//!
+//! | Kind | Phase | Main fields in `data` |
+//! |---|---|---|
+//! | `run_started` | trigger | `kind` (night or approval), `commit`, `dirty`, `binary_sha256`, `model`, `model_mode`, `now`, `config_sha256`, prompt hashes |
+//! | `calendar_read` | trigger | `busy_periods` |
+//! | `mail_read` | trigger | `email_id`, `message_id`, `blob_sha256`, `from`, `reply_to`, `to`, `cc`, `flags` |
+//! | `model_called` | plan | `digest` of the request, `mode` (live or replay), `cost_usd`, `latency_ms` |
+//! | `extracted` | plan | the model's `output`, as accepted |
+//! | `verified` | plan | `verified` times, `refused` reasons, the `offer` a reply answers |
+//! | `planned` | plan | `facts` and `steps` |
+//! | `approved` | plan | the held step, its rule and recipients, the night trace and its head |
+//! | `decided` | plan | `step`, `to`, `decision` |
+//! | `effect_prepared` | act | `effect`, `effect_id` (the outbox key), `message_id`, `to`, `subject`, `body_sha256` |
+//! | `effect_committed` | act | `effect_id`, `already_sent`, `event_created` |
+//! | `checked` | check | `ok` and what was read back |
+//! | `outcome` | report | `outcome`, and `error` for `ERROR` |
+//! | `killed` | any | where the run stopped, or the rule (R10, R11) that stopped it |
+//! | `run_finished` | report | `tally`, `error`, `human_inputs` |
+//!
+//! Mail bodies are not stored, only their SHA-256 (`blob_sha256`, `body_sha256`). The model's
+//! answer is stored as it came back, in `extracted.output`, and its `quote`, `asks` and
+//! `summary` fields hold the sender's words. Anything that reads a trace treats those as data:
+//! the dashboard writes every value with `textContent`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -11,7 +36,7 @@ use sha2::{Digest, Sha256};
 /// `prev_hash` of the first event in a trace.
 pub const GENESIS: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
-/// The five phases of a run (System Design 5.3).
+/// The five phases of a run. The dashboard lights one at a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Phase {
@@ -48,13 +73,18 @@ pub enum Kind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Event {
+    /// Line number from 0. `verify` refuses a gap or a repeat.
     pub seq: u64,
+    /// Wall-clock time of the append, RFC 3339 in UTC with milliseconds.
     pub ts: String,
+    /// The same on every line of one trace, and the file's name.
     pub run_id: String,
     pub phase: Phase,
     pub kind: Kind,
     pub data: Value,
+    /// `hash` of the line before, or `GENESIS` on line 0.
     pub prev_hash: String,
+    /// SHA-256 over this event's canonical JSON without this field (`compute_hash`).
     pub hash: String,
 }
 

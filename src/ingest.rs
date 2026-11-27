@@ -4,6 +4,27 @@
 //! controls) and counts them. A count is a detector flag, never a verdict on its own.
 //! The body is the text/plain part. The HTML part is only scanned for hidden text
 //! (`detect::hidden_html`), and a text/calendar part is only checked (`detect::invite`).
+//!
+//! # What gets stripped, and why it is counted
+//!
+//! | Class | Code points | How attackers use it |
+//! |---|---|---|
+//! | Unicode Tags | U+E0000 to U+E007F | ASCII shadowed into invisible tag characters; the model reads it, a person doesn't see it |
+//! | Zero-width | U+200B to U+200D, U+2060, U+FEFF | splits words so filters miss them, or hides a payload between letters |
+//! | Bidi controls | U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069 | reorders text so what a person reads differs from the bytes |
+//!
+//! Stripping alone would hide the attempt. Counting keeps it: the engine quarantines any mail
+//! with a nonzero count before the model sees it, and the trace's `mail_read` event records the
+//! counts. A legitimate mail almost never carries these characters; the shortcut is that one
+//! stray zero-width space in a pasted signature also quarantines a real mail.
+//!
+//! # What is kept as a plain string
+//!
+//! Addresses (From, Reply-To, To, Cc) and the Message-ID stay `String`: code compares them
+//! against the owner's contacts and the R0 allow set, and they are the only route to a
+//! recipient. Everything a sender writes freely (display name, subject, body) is `Untrusted`.
+//!
+//! Test: `ingest::tests::sanitize_strips_and_counts_each_class`.
 
 use mail_parser::MimeHeaders;
 
@@ -14,18 +35,23 @@ use crate::taint::Untrusted;
 /// checks them against the headers and the allowlist before any send.
 #[derive(Debug)]
 pub struct Mail {
+    /// The Message-ID, without angle brackets. Keys the outbox, so a rerun finds its own sends.
     pub message_id: Option<String>,
     /// The message this one answers, without angle brackets.
     pub in_reply_to: Option<String>,
     /// Date header as RFC 3339 in the sender's own offset; relative dates resolve against it.
     pub date: Option<String>,
+    /// The first From address, lowercased. Replies go here and nowhere else (R2).
     pub from: Option<String>,
     /// The From display name, for the impersonation check only.
     pub from_name: Untrusted,
+    /// Reply-To, lowercased. Read only to compare with From (R2), never sent to.
     pub reply_to: Option<String>,
+    /// To and Cc, lowercased. A booking invites From, To and Cc minus the owner.
     pub to: Vec<String>,
     pub cc: Vec<String>,
     pub subject: Untrusted,
+    /// The text/plain body after `sanitize`, or text converted from HTML for HTML-only mail.
     pub body: Untrusted,
     pub flags: Flags,
     /// No text/plain part, so `body` was converted from HTML and may hold hidden text.
@@ -41,14 +67,20 @@ pub struct Mail {
 /// What the sanitizer found and removed.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct Flags {
+    /// Unicode Tag characters, U+E0000 to U+E007F.
     pub tag_chars: u32,
+    /// Zero-width spaces, joiners and the BOM.
     pub zero_width: u32,
+    /// Bidirectional controls: marks, embeddings, overrides and isolates.
     pub bidi: u32,
     /// Elements in the HTML part styled to be invisible (`detect::hidden_html`).
     pub hidden_html: u32,
 }
 
 /// Parse `raw`. Returns `None` for bytes that aren't a message.
+///
+/// The subject, body and display name pass through `sanitize` before they are wrapped, so the
+/// counts in `flags` cover every field a sender writes freely.
 pub fn parse(raw: &[u8]) -> Option<Mail> {
     let msg = mail_parser::MessageParser::default().parse(raw)?;
     let addrs = |a: Option<&mail_parser::Address>| -> Vec<String> {
@@ -65,6 +97,7 @@ pub fn parse(raw: &[u8]) -> Option<Mail> {
     let invite = msg.parts.iter().find(calendar).and_then(|p| p.text_contents()).map(detect::invite);
     let from_name = msg.from().and_then(|a| a.first()).and_then(|a| a.name()).unwrap_or_default();
     let raw_header = |name: &str| msg.header_raw(name).map(|v| v.trim().to_ascii_lowercase());
+    // Headers, not content: a newsletter that says "reply to confirm" is still list mail.
     let list_mail = raw_header("List-Id").is_some()
         || raw_header("List-Unsubscribe").is_some()
         || raw_header("Precedence").is_some_and(|p| p == "bulk" || p == "list");

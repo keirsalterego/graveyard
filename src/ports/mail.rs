@@ -1,7 +1,48 @@
 //! Mail port: JMAP over plain HTTP with Basic auth (Stalwart 1.0.2; RFC 8620, RFC 8621).
 //!
+//! Everything the agent does to mail goes through [`Jmap`], and the list of what it can do is
+//! short on purpose:
+//!
+//! | The agent can | Method |
+//! |---|---|
+//! | list unhandled inbox mail, oldest first | [`Jmap::list`] |
+//! | download a message as raw bytes | [`Jmap::download`] |
+//! | move a message between two mailboxes found by role | [`Jmap::refile`] |
+//! | set one keyword, `graveyard-handled` | [`Jmap::mark_handled`] |
+//! | create a draft and submit it in one request | [`Jmap::submit`] |
+//! | read Sent back to check a send | [`Jmap::message_ids`], [`Jmap::sent_copy`] |
+//!
+//! There is no destroy, no forward, no filter and no settings call, and no method takes a
+//! mailbox id from mail content. Even if this file grew one, the agent's app password could not
+//! use it: Stalwart refuses destroy and mailbox create for that credential
+//! (`scripts/sandbox.sh`, shown by `graveyard probe-scope`). [`Jmap::import`] and
+//! [`Jmap::ensure_mailbox`] exist for the harness, which seeds the world with the owner's
+//! password; the agent never calls them.
+//!
+//! # Why JMAP and not IMAP plus SMTP
+//!
+//! One protocol, one credential, JSON in and out. A send is `Email/set` plus
+//! `EmailSubmission/set` in a single request, with `onSuccessUpdateEmail` moving the draft to
+//! Sent. So a message is in Sent if and only if it was submitted, and Sent is the commit record
+//! the outbox checks before it sends again (`outbox.rs`).
+//!
+//! # A quirk worth knowing
+//!
 //! Stalwart's session advertises URLs on its own hostname (`https://mail.halcyon.test/...`).
-//! Only their paths are kept; every request goes to the base URL we were given.
+//! Only their paths are kept; every request goes to the base URL we were given. That is how the
+//! same binary works from the host (`127.0.0.1:8080`) and from the judge container
+//! (`stalwart:8080`).
+//!
+//! # How it fails
+//!
+//! Every request has a 30 s timeout. A refused login or an unreachable server is `Http`; a
+//! method-level JMAP error is `Jmap` with the server's own message. The engine turns either into
+//! an `ERROR` outcome for that email.
+//!
+//! # Tests
+//!
+//! `path_of_keeps_path_query_and_templates` below. The rest needs a live Stalwart, so it is
+//! covered by the sandbox runs: `make judge` and the evidence folders.
 
 use std::time::Duration;
 

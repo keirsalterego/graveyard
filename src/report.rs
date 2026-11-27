@@ -1,9 +1,49 @@
-//! REPORT: the owner's morning summary, rendered from a trace and nothing else, so anyone can
-//! rebuild it from the committed trace and get the same file.
+//! REPORT: the owner's morning summary, rendered from a trace and nothing else.
 //!
-//! What needs the owner comes first, with the reason code found. Sender-derived text (the
-//! extractor's summary of each mail) is untrusted: it goes in fenced blocks at the end, longer
-//! than any backtick run inside, so it renders as text and never as markdown or HTML.
+//! The owner wakes up and reads one page. It has to answer three questions fast: what needs me,
+//! what did the agent do, and can I trust it. The page is built from the trace alone, with no
+//! server, model or clock, so anyone can rebuild it from a committed trace and get the same file.
+//! If the report says something the trace doesn't, that is a bug in this file, and the test
+//! below would catch the common ones.
+//!
+//! # The page, top to bottom
+//!
+//! This is the head of `evidence/g1/report.md`, with the tables shortened:
+//!
+//! ```text
+//! # Night report: run-20261127T190338.060Z
+//! Commit 7930143 (clean), model claude-haiku-5-5 (replay), planning clock 2026-11-29T20:30:00Z.
+//! Read 11 emails. 9 model calls (...), 7 effects, 0 failed checks, 0 errors. Human inputs during the run: 0.
+//! (a kill switch or cut-off line, if either happened)
+//! Score: 10 of 11 against the expected outcomes.
+//!
+//! ## Needs you (4)      From | Outcome | Why (the rule, in words) | the approve command
+//! ## Done (7)           From | Outcome | What changed | Checked against the server
+//! ## What senders wrote  each extractor summary, fenced as text
+//! ```
+//!
+//! "Needs you" comes first because it is the only part that asks the owner for something. Each
+//! held row gives the exact `graveyard approve` command to send it.
+//!
+//! # Sender text stays text
+//!
+//! The extractor's summary of a mail comes from sender text, so it is untrusted. It goes last, in
+//! a fenced block one backtick longer than the longest backtick run inside it, so it can't close
+//! its own fence and turn into markdown or HTML. Addresses in table cells go through `code`,
+//! which escapes `|` and swaps backticks for quotes. Nothing from a sender is ever a heading, a
+//! link or a table cell outside code.
+//!
+//! # How it fails
+//!
+//! A trace that can't be read, or a line that isn't an event, is an error. A trace with no
+//! `run_finished` still renders, with a line saying the run was cut off. The report doesn't check
+//! the hash chain; `graveyard verify` does that.
+//!
+//! # Tests
+//!
+//! `untrusted_text_cannot_close_its_fence`, and `the_committed_g1_trace_renders_every_email`,
+//! which renders `evidence/g1/replay.jsonl` and checks the counts, the R5 reason with both
+//! recipients, the concealment counts, a booked time in IST and the approve command.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;

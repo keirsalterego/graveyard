@@ -1,4 +1,47 @@
-//! `graveyard`: seed the sandbox, run one pass over the inbox, verify a trace.
+//! `graveyard`: the one binary. The agent's night run, the owner's commands, and the harness.
+//!
+//! Every command is a subcommand of the same binary, so a judge builds one thing. They split
+//! into three groups by who runs them and which credential they hold:
+//!
+//! | Who | Command | Credential | Does |
+//! |---|---|---|---|
+//! | agent | `run` | `GRAVEYARD_APP_PASSWORD` | one night pass over the inbox; writes a trace and a report |
+//! | agent | `probe-scope` | `GRAVEYARD_APP_PASSWORD` | tries what the agent must never do; exit 0 only if all 5 are refused |
+//! | owner | `approve <trace> <email_id>` | `GRAVEYARD_APP_PASSWORD` | sends one held step, in its own run with one human input |
+//! | owner | `kill`, `kill --clear` | none | sets or clears the latch |
+//! | owner | `watch` | none | the live page on 127.0.0.1:7777 |
+//! | owner | `report <trace>` | none | renders the morning report from a trace |
+//! | anyone | `verify <trace>` | none | checks the hash chain; exit 1 on any break |
+//! | anyone | `score <trace>` | none | n of m against `seeds/expected.json` |
+//! | harness | `seed` | `OWNER_PASSWORD` | imports the seed mail and calendar |
+//! | harness | `world` | `OWNER_PASSWORD`, `PEER_PASSWORD` | snapshots Sent, the calendar and mallory's inbox |
+//! | harness | `traffic` | `OWNER_PASSWORD` | scripts a contact's reply to one of our offers |
+//! | harness | `probe-egress` | none | exit 0 when 1.1.1.1:443 can't be reached in 3 s |
+//!
+//! Settings come from the environment first, then from `.env` in the working folder. The judge
+//! path gives the agent's container `GRAVEYARD_APP_PASSWORD` and the JMAP URL and nothing else,
+//! so the harness commands can't work there even by mistake.
+//!
+//! # One run, start to finish
+//!
+//! `run` (shared by `approve`) is where the audit trail starts:
+//!
+//! 1. Refuse to start if the kill latch is set. No trace is written.
+//! 2. For an approval, verify the night trace's chain and read the held step from it.
+//! 3. Open a new trace, `traces/run-<UTC time>.jsonl`, and write `run_started`: the commit and
+//!    dirty flag baked in by `build.rs`, the binary's SHA-256, the model and mode, the planning
+//!    clock, and the hashes of the owner config, the prompt and the schema.
+//! 4. Hand over to `engine::run` (night) or `engine::approve`.
+//! 5. Write `run_finished` with the tally and `human_inputs`: 0 for a night run, 1 for an
+//!    approval. The night path reads no stdin and asks no question, so there is no way for a
+//!    human input to happen inside it.
+//! 6. Render the morning report from the finished trace into `reports/`.
+//! 7. Exit 1 if the run stopped early, any email ended in `ERROR`, or any CHECK failed.
+//!
+//! # Tests
+//!
+//! `tests/kill_cli.rs` runs the binary with the latch set. The rest of this file is wiring, and
+//! the sandbox runs in `evidence/` and `make judge` exercise every command in it.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

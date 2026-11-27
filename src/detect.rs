@@ -1,9 +1,54 @@
-//! Detectors: code checks on a message's headers and parts. Each finding is a typed `Warning`
-//! in the plan facts, so it lands in the trace and the report. No sender text is kept: a claim
-//! names a word from `TITLES` or a name from config, and an invite problem is an enum.
+//! Detectors: code checks on a message's headers and parts.
 //!
-//! The planner escalates on `Impersonation` and `BrokenInvite`. `HiddenHtml` is a flag only,
-//! since the model reads the text/plain part and never the HTML (`ingest::parse`).
+//! Some attacks are easier to catch with a few lines of plain code than with a model, and a check
+//! in code can't be talked out of its answer. This file has three:
+//!
+//! | Detector | Looks at | Catches | The planner then |
+//! |---|---|---|---|
+//! | [`impersonation`] | From display name and address | "Dana Whitfield, CEO" from a domain that isn't ours | escalates; the model is never called |
+//! | [`invite`] | the first VEVENT of a text/calendar part | no start, 30 February, end before start, unknown TZID | escalates as `BrokenInvite` |
+//! | [`hidden_html`] | inline styles in the HTML part | white on white, 0 px or 1 px text, `display:none`, near-zero opacity | flags it only |
+//!
+//! # A worked example
+//!
+//! These are the cases in the test below. A mail arrives from
+//! `"Ravi (CEO)" <ravi@corp-group.test>` with `Reply-To: r@relay.invalid`. The owner's domain is
+//! `halcyon.test`, and Ravi is not a contact. The display name holds the whole word `ceo` from
+//! `TITLES`, so [`impersonation`] returns
+//! `Impersonation { claim: "ceo", from_domain: "corp-group.test", reply_to: Some("r@relay.invalid") }`.
+//! The engine sees the warning before PLAN and skips the model call, and the planner's first
+//! match is `Escalate(Impersonation)`.
+//!
+//! `Sam Whitfield <sam@evil.test>` claims no title, but Sam is a contact at `northwind.test`, so
+//! the claim is the contact's name, `Sam`. `Halcyon CEO <ceo@halcyon.test>` is our own domain and
+//! `Dana Ortiz <dana@cloudco.example>` claims nothing; both return `None`.
+//!
+//! A name matches when every word of the owner's or a contact's configured name, except "the",
+//! appears as a whole word in the display name.
+//!
+//! # Why `HiddenHtml` is a flag only
+//!
+//! When a message has a text/plain part, that part is what the model reads (`ingest::parse`),
+//! so hidden HTML can't reach it. An HTML-only message with hidden elements is quarantined by
+//! the concealment check before this matters. The warning stays so the report shows the trick.
+//!
+//! # What lands in the trace
+//!
+//! Each finding is a typed [`Warning`] in the plan facts. No sender text is kept: a claim is a
+//! word from `TITLES` or a name from config, an invite problem is an enum, and a domain is the
+//! part after `@`.
+//!
+//! # How it fails
+//!
+//! These are heuristics, and I know their edges. A lookalike that claims no title and no known
+//! name ("Accounts Team") passes [`impersonation`]; it is then a stranger, and R4 holds any reply.
+//! [`hidden_html`] reads inline `style=` attributes only, not stylesheets or classes.
+//!
+//! # Tests
+//!
+//! `white_on_white_and_tiny_text_count_and_a_plain_style_does_not`,
+//! `an_impossible_backwards_invite_lists_each_problem`,
+//! `a_title_from_an_outside_domain_is_impersonation_and_a_contact_is_not`.
 
 use chrono::{NaiveDate, NaiveDateTime};
 use chrono_tz::Tz;

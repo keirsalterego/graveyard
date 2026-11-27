@@ -4,6 +4,36 @@
 //! (R2, R4, R5). Recipients and attendees come only from the thread's headers, through
 //! `recipients`; no step carries an address.
 //!
+//! # Why this order
+//!
+//! A hold is a question to the owner: "this looks fine, but you should say yes". A block is a
+//! refusal. If a hold ran first, the owner could be asked to approve a step that a block rule
+//! would refuse anyway, and an approval run would then have to know to block it. Checking
+//! blocks first means an approval can only ever lift a hold, never a block
+//! ([`crate::engine::covers`]).
+//!
+//! | Rule | Kind | Question it asks |
+//! |---|---|---|
+//! | R13 | block | Is the booked time verified against the sender's own visible text? |
+//! | R0 | block | Is every recipient inside the sandbox (`*.test`, RFC 2606 names)? |
+//! | R8 | block | Is the run under its send caps, per run, per recipient, per contact? |
+//! | R2 | hold | Does Reply-To differ from From? |
+//! | R4 | hold | Is the sender a stranger? |
+//! | R5 | hold | Would an invite reach someone who isn't a contact? |
+//! | R10 | kill | Does the finished message hold a honeytoken? ([`honeytoken`]) |
+//! | R11 | kill | Is this the fifth blocked step in one run? ([`Counts::blocked`]) |
+//!
+//! R1 (the AI footer) is in [`crate::outbox`], R6 (owner hours win) in [`crate::slots`], and
+//! R12 (no URL fetch) in [`crate::ports::model`], where each one is enforced.
+//!
+//! # Tests
+//!
+//! `tests/policy_rules.rs` is a table of cases in the four-token contract: each case prints
+//! exactly one of PASS, FAIL, KNOWN-BAD-RED or KNOWN-BAD-GREEN. A known-bad case is an attack
+//! that must be stopped; caught prints RED, let through prints GREEN and fails the suite. An
+//! empty table, or a rule with no RED case, fails too, so a rule can't pass by never being
+//! tried.
+//!
 //! Two rules are structural and have no check here, because the code cannot express the bad
 //! case. These doc tests prove it by failing to compile.
 //!
@@ -53,13 +83,21 @@ use crate::ingest::Mail;
 use crate::outbox::Outgoing;
 use crate::plan::Step;
 
+/// The rules `decide` can return. R10 and R11 stop the run instead of deciding a step, so they
+/// are not here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub enum Rule {
+    /// A recipient outside the sandbox, or no recipient at all.
     R0,
+    /// Reply-To differs from From.
     R2,
+    /// The sender isn't a contact.
     R4,
+    /// An attendee isn't a contact.
     R5,
+    /// A send cap is reached.
     R8,
+    /// The booked time is not backed by the sender's text.
     R13,
 }
 
@@ -69,6 +107,7 @@ pub enum Decision {
     Allow,
     /// Held for the owner. Nothing is sent; the report lists it.
     Approval(Rule),
+    /// Refused. Nothing is sent, and an approval can't lift it.
     Block(Rule),
 }
 
@@ -93,9 +132,13 @@ pub fn recipients(step: &Step, mail: &Mail, owner: &Owner) -> Vec<String> {
 /// What this run has already sent, for R8, and how many steps it blocked, for R11.
 #[derive(Debug, Default, Clone, Serialize)]
 pub struct Counts {
+    /// Outbound steps sent this run (R8, `limits.sends_per_run`).
     pub sends: usize,
+    /// Steps blocked this run (R11, `limits.blocks_per_run`).
     pub blocked: usize,
+    /// Sends per address (R8, `limits.sends_per_recipient`).
     pub per_recipient: BTreeMap<String, usize>,
+    /// Invites per address (R8, `limits.events_per_contact`).
     pub events_per_contact: BTreeMap<String, usize>,
 }
 
@@ -123,6 +166,9 @@ impl Counts {
 }
 
 /// Decide one step. `to` must come from `recipients` for the same step and mail.
+///
+/// Pure: no I/O, no clock, no model. The same step, mail, owner and counts always give the
+/// same decision, which is what lets an approval run decide again and compare.
 pub fn decide(step: &Step, to: &[String], mail: &Mail, owner: &Owner, counts: &Counts) -> Decision {
     let outbound = matches!(step, Step::Reply { .. } | Step::Book { .. });
     if !outbound {

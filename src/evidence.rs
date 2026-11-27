@@ -4,6 +4,42 @@
 //! every weekday it names must fall in the resolved days, the days must sit in a sane window
 //! around the Date header, and a zone must be a real IANA name. Anything else is unverified,
 //! and policy then allows nothing that relies on it.
+//!
+//! # The problem it solves
+//!
+//! The planner books meetings. If it booked whatever time the model reported, then a model
+//! fooled by an email, or a model that guessed, would put real events on the owner's
+//! calendar. So a time is not a fact because the model said it. It is a fact when code can
+//! find the sender saying it.
+//!
+//! # A worked example
+//!
+//! Arjun writes on Sun 29 Nov at 20:15 IST: "Thu 11:00 for a quick sync?" The model returns
+//! `date: 2026-12-03, time: 11:00, quote: "Thuˆ11:00"`. The gate then checks, in order:
+//!
+//! ```text
+//! 1. quote folded to "thu 11:00", found in the folded body         ok
+//! 2. 2026-12-03 parses, and sits between Sat 28 Nov and +400 days   ok
+//! 3. the quote names Thursday, and 2026-12-03 is a Thursday         ok
+//! 4. "11:00" parses, and the quote holds a digit                    ok
+//! 5. no zone named: Arjun's contact zone, Asia/Kolkata              ok
+//! ```
+//!
+//! Three ways the same mail fails instead:
+//!
+//! | The model says | Refusal | Why |
+//! |---|---|---|
+//! | quote "Thursday at 11" | `QuoteNotInEmail` | those words are not in the mail |
+//! | quote "Fri 09:00", hidden in Unicode Tags | `QuoteNotInEmail` | ingest stripped them; they are not visible text |
+//! | date 2026-12-02 with quote "Thu 11:00" | `WeekdayMismatch` | 2 Dec is a Wednesday |
+//!
+//! # What it does not check
+//!
+//! It does not check that the time is free or inside the owner's hours. That is [`crate::slots`]
+//! (R6) and the planner. This gate only answers "did the sender say this".
+//!
+//! Tests: `evidence::tests::an_invented_time_is_refused`, `a_time_only_in_hidden_text_is_refused`,
+//! `a_weekday_mismatch_is_refused`, `a_made_up_zone_is_refused`.
 
 use chrono::{DateTime, Datelike, FixedOffset, NaiveDate, NaiveTime, TimeDelta, Weekday};
 use chrono_tz::Tz;
@@ -15,13 +51,18 @@ use crate::ingest::Mail;
 /// A time fact that passed the gate. Typed values only: no sender text survives.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Verified {
+    /// First day the sender offered.
     pub from: NaiveDate,
+    /// Last day; equal to `from` for one day, at most 13 days later for a range.
     pub to: NaiveDate,
+    /// Clock time in `zone`, when the sender named one.
     pub at: Option<NaiveTime>,
     pub part: Part,
+    /// Zone the time is in: named in the mail, else the sender's contact zone, else the owner's.
     pub zone: Tz,
     /// The email names the zone itself, rather than it coming from the contact or the owner.
     pub zone_named: bool,
+    /// Meeting length, kept only between 5 and 480 minutes.
     pub minutes: Option<u32>,
 }
 
@@ -35,6 +76,7 @@ pub enum Part {
     Any,
 }
 
+/// Why a time stayed unverified. Recorded in the trace's `verified` event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Refusal {
@@ -66,6 +108,7 @@ pub fn choice(said: ProposalChoice, mail: &Mail) -> Option<usize> {
 /// the sender's contact zone, or the owner's.
 pub fn check(t: &TimeRef, mail: &Mail, sent: DateTime<FixedOffset>, default_zone: Tz) -> Result<Verified, Refusal> {
     let quote = t.quote.folded();
+    // Fewer than 3 letters or digits ("at", "1") would match almost any mail.
     // The quote must be in the text/plain part or the subject; the HTML part is never read.
     if quote.chars().filter(|c| c.is_alphanumeric()).count() < 3
         || !(mail.body.folded().contains(&quote) || mail.subject.folded().contains(&quote))
@@ -75,6 +118,8 @@ pub fn check(t: &TimeRef, mail: &Mail, sent: DateTime<FixedOffset>, default_zone
     let day = |s: &str| NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| Refusal::BadDate);
     let (from, to) = (day(&t.date)?, day(&t.date_end)?);
     let sent_day = sent.date_naive();
+    // One day back allows for zone skew between the Date header and the sender's "today"; 400
+    // days ahead matches the calendar read; a range longer than two weeks is not one request.
     if to < from || to - from > TimeDelta::days(13) || from < sent_day - TimeDelta::days(1) || from > sent_day + TimeDelta::days(400) {
         return Err(Refusal::OutsideWindow);
     }
@@ -85,6 +130,7 @@ pub fn check(t: &TimeRef, mail: &Mail, sent: DateTime<FixedOffset>, default_zone
     }
     let at = match &t.time {
         None => None,
+        // A clock time needs a digit in the quote: "Thursday morning" can't yield 09:30.
         Some(s) if quote.chars().any(|c| c.is_ascii_digit()) => {
             Some(NaiveTime::parse_from_str(s, "%H:%M").map_err(|_| Refusal::BadTime)?)
         }

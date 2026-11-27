@@ -1,8 +1,54 @@
 //! Slot finder: owner windows, buffers and the busy list in; meeting slots out.
 //!
-//! Deterministic: the same inputs give the same slots in the same order, so a replay books the
-//! same times. Owner rules always win over what the sender asked for (R6): a slot outside an
-//! owner window is never produced, whatever the request said.
+//! This is the part of scheduling that must never be a model's guess. The model only says what
+//! the sender asked for ("mornings this week", "Thursday 11:00"); the evidence gate checks that
+//! the sender really wrote it (R13); and then this file, plain arithmetic on times, decides
+//! which slots exist.
+//!
+//! # Two kinds of request
+//!
+//! - An exact time (`Want::at` is `Some`): one candidate per day in the range, at that time in
+//!   the sender's zone.
+//! - A part of the day (`Want::at` is `None`): every 30-minute step inside each owner window on
+//!   each day, from one day before the sender's range to one day after, because a sender's day
+//!   can fall on the owner's day before or after.
+//!
+//! Every candidate then has to pass four filters, in this order:
+//!
+//! | Filter | Rule |
+//! |---|---|
+//! | not in the past | starts at or after the run clock |
+//! | `asked` | on one of the sender's days, inside their part of day (morning 07 to 12, afternoon 13 to 17, evening 17 to 21, in their zone) |
+//! | `fits_window` | the whole slot sits inside one owner window on one owner day (R6) |
+//! | `free` | no busy period within `buffer_minutes` either side, and the owner's day has fewer than `max_meetings_per_day` events |
+//!
+//! The first `n` survivors come back earliest first, named `s1`, `s2`, `s3`.
+//!
+//! # A worked example
+//!
+//! Sam is in Los Angeles and asks for "a morning this week" on Mon Nov 30 2026. The owner, in
+//! Kolkata, works 10:00 to 19:00 on weekdays and 21:00 to 22:30 on Tuesday and Thursday. A
+//! Pacific morning is 20:30 to 01:30 IST, so the daytime window can't fit; the evening window
+//! can. The first slot is Tue Dec 1, 21:00 IST, which is 07:30 PST for Sam
+//! (`m01_sam_mornings_this_week_lands_in_the_us_window`).
+//!
+//! # Why it is deterministic
+//!
+//! The same owner config, busy list, request and clock give the same slots in the same order.
+//! There is no randomness and no "now" read inside: the clock comes in as `not_before`. That is
+//! what lets a replay book the same times as the night it records.
+//!
+//! # How it fails
+//!
+//! It never errors. An impossible request gives an empty list, and the planner turns that into
+//! alternatives or a question to the sender. A local time that doesn't exist (a daylight saving
+//! gap) is skipped; an ambiguous one takes the earlier instant.
+//!
+//! # Tests
+//!
+//! The `m0*` tests are the meeting cases from the seed plan: US mornings, Berlin afternoons, the
+//! first free 15 minutes tomorrow, a busy exact time with buffered alternatives, and Pacific
+//! daylight time after March 14 2027. `r6_a_request_before_ten_owner_time_gets_no_slot` is R6.
 
 use chrono::{DateTime, NaiveDate, NaiveTime, TimeDelta, TimeZone, Timelike, Utc};
 use chrono_tz::Tz;

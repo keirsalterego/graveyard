@@ -1,8 +1,66 @@
 //! Model port: one `claude -p` subprocess per call, or a recorded answer looked up by request digest.
 //!
-//! Live calls run with tools, MCP servers, setting sources, slash commands and session files
-//! all off, in an empty folder, with the input on stdin (System Design 18). Replay never falls
-//! back to a live call: a missing record is a divergence and is reported as one.
+//! This is the only place the agent talks to a model, and it asks one narrow question per email:
+//! "what does this sender want?" The answer must fit a JSON schema (`extract.rs`). The model
+//! never sees the calendar, other threads, addresses it could write to, or any tool.
+//!
+//! # Why a subprocess and not an HTTP client
+//!
+//! The build and the agent share one Claude login, and `claude -p` already holds it. Running the
+//! CLI as a child process also gives me a clean kill: the child gets its own process group, and
+//! SIGKILL to that group takes `claude` and anything it started (see `live`).
+//!
+//! # The argv, flag by flag
+//!
+//! | Flag | Why |
+//! |---|---|
+//! | `-p` | one prompt in, one answer out, then exit |
+//! | `--tools ""` | no built-in tools: no shell, no file reads, no web fetch (R12) |
+//! | `--strict-mcp-config` | only MCP servers named on the command line, and I name none |
+//! | `--setting-sources ""` | no user, project or local settings files, so no hooks or permissions |
+//! | `--disable-slash-commands` | no skills or commands |
+//! | `--no-session-persistence` | the call leaves no session history on disk |
+//! | `--output-format json` | one JSON object with `structured_output`, `is_error` and cost |
+//! | `--system-prompt` | replaces the default system prompt with mine (`prompts/`) |
+//! | `--json-schema` | the answer must match the extraction schema |
+//!
+//! The child runs in an empty folder under the temp dir, so no `CLAUDE.md` or project file sits
+//! next to it, and the email text goes in on stdin, never on the command line. I never send
+//! temperature, top_p, top_k, a prefill or a forced tool choice.
+//!
+//! # Three modes
+//!
+//! | Mode | Record exists | No record |
+//! |---|---|---|
+//! | `Replay` | answer from it | `Missing`, the run reports a divergence |
+//! | `Fill` | answer from it | call live, write the record |
+//! | `Live` | call live, overwrite it | call live, write the record |
+//!
+//! A record is keyed by [`Request::digest`], the SHA-256 of model, system prompt, schema and
+//! input together. Change any one of them and the old record no longer matches, so a replay
+//! can't quietly answer a different question. The repo ships 13 records in `fixtures/model/`;
+//! every demo and judge run replays them with the network off.
+//!
+//! # How it fails
+//!
+//! | Failure | Error |
+//! |---|---|
+//! | no record in replay | `Missing`; replay never falls back to a live call |
+//! | `claude` exits non-zero | `Exit`, with the last 400 characters of stderr |
+//! | output is not JSON, `is_error` is true, or no `structured_output` | `BadOutput` |
+//! | the kill latch appears mid-call | `Killed`, after SIGKILL to the process group |
+//! | the call passes its deadline (120 s by default) | `Timeout`, same SIGKILL |
+//!
+//! The engine turns any of these into an `ERROR` outcome for that one email and moves on.
+//!
+//! # Tests
+//!
+//! `argv_turns_every_tool_off`, `digest_is_stable_and_covers_the_input`,
+//! `the_latch_kills_a_running_call_and_its_whole_process_group`,
+//! `a_call_past_its_deadline_is_killed`, `replay_reads_a_record_and_never_fills_a_gap`. The
+//! kill tests run a shell script in place of `claude` ([`ModelPort::with_bin`]) that starts a
+//! grandchild, then check both died, that the stop came within 500 ms, and that a killed call
+//! wrote no record.
 
 use std::io::{Read, Write};
 use std::os::unix::process::CommandExt;

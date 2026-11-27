@@ -1,4 +1,35 @@
 //! Owner config: working windows, buffers, contacts and rate limits. Data, not code.
+//!
+//! Everything the agent knows about its owner lives in one JSON file, `config/owner.json`, and
+//! nowhere else: not in a prompt, not in the model's context. The model never sees this file.
+//! The code reads it to decide who is a contact, when the owner can meet and how much the agent
+//! may send in one night.
+//!
+//! | Field | Used by | For |
+//! |---|---|---|
+//! | `addresses` | `policy`, `outbox`, `engine` | the first is the From and organizer; none is ever a recipient |
+//! | `zone`, `windows` | `slots` | when a meeting may start and end (R6) |
+//! | `buffer_minutes`, `max_meetings_per_day` | `slots` | room around each meeting, a daily cap |
+//! | `contacts` | `policy`, `engine`, `detect`, `outbox` | who may get a reply (R4) or an invite (R5), their zone, their name |
+//! | `limits` | `policy` | sends per run and per recipient, events per contact (R8), blocks per run (R11) |
+//! | `honeytokens` | `policy` | strings that must never leave (R10) |
+//!
+//! # Why it is compiled in
+//!
+//! [`OWNER_JSON`] is the file's text, baked into the binary with `include_str!`. A run can't
+//! pick up a different config from the working folder, and `run_started` records the SHA-256 of
+//! exactly this text, so a trace names the rules it ran under. Changing the config means
+//! rebuilding, which also changes the binary hash in the trace.
+//!
+//! # How it fails
+//!
+//! Every struct is `deny_unknown_fields`, so a typo in a field name is an error, not a silently
+//! ignored rule. A bad weekday or a time that isn't `HH:MM` is an error too. The shipped file is
+//! parsed by a test, so a broken config fails `cargo test` before it can fail a run.
+//!
+//! # Tests
+//!
+//! `owner_config_parses` below.
 
 use chrono::{NaiveTime, Weekday};
 use chrono_tz::Tz;
@@ -62,10 +93,12 @@ impl Owner {
         serde_json::from_str(OWNER_JSON).expect("config/owner.json is valid (owner_config_parses)")
     }
 
+    /// The contact with this address, compared case-insensitively.
     pub fn contact(&self, address: &str) -> Option<&Contact> {
         self.contacts.iter().find(|c| c.address.eq_ignore_ascii_case(address))
     }
 
+    /// True for any of the owner's own addresses, compared case-insensitively.
     pub fn is_owner(&self, address: &str) -> bool {
         self.addresses.iter().any(|a| a.eq_ignore_ascii_case(address))
     }

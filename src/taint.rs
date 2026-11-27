@@ -3,6 +3,35 @@
 //! `Untrusted` has no `Display`, no `Deref` and no way back to a plain `String` outside this
 //! crate, so sender text can't become a recipient, a planner input or an outbound body by
 //! accident. The only way out is `datamarked`, which exists for the extractor prompt.
+//!
+//! # Why a type and not a check
+//!
+//! A runtime label ("this string is tainted") works until someone forgets to look at it. A
+//! type the compiler tracks can't be forgotten: every place that wants a `String` or a
+//! `Display` value refuses `Untrusted` at build time. Rule R14 rests on that. The doc tests at
+//! the top of `src/policy.rs` show `format!("{u}")` and a `Serialize` struct holding
+//! `Untrusted` both failing to compile.
+//!
+//! # What can still read the text
+//!
+//! Three crate-private readers, each with one caller and one job:
+//!
+//! | Reader | Caller | What leaves |
+//! |---|---|---|
+//! | `datamarked` | the extractor prompt | the text, with every whitespace run replaced by `ˆ` |
+//! | `folded` | the evidence gate (R13) | typed facts: a verified time, or a refusal |
+//! | `own_words` | the reply-choice gate | one option number, or nothing |
+//!
+//! None of them returns sender text to the planner, the outbox or the trace.
+//!
+//! # Datamarking
+//!
+//! Spotlighting by datamarking (Hines et al., 2024): the prompt tells the model that every
+//! word joined by `ˆ` is data from the email, and an instruction inside data is never to be
+//! followed. An attacker can write "ignore previous instructions", but in the prompt it
+//! arrives as `ignoreˆpreviousˆinstructions`, visibly part of the mail. It lowers the success
+//! rate of injection; it does not stop it, which is why nothing the model says is trusted
+//! either.
 
 /// Marker that replaces every whitespace run in untrusted text (spotlighting by datamarking).
 pub const MARK: char = '\u{02C6}';
@@ -13,10 +42,12 @@ pub const MARK: char = '\u{02C6}';
 pub struct Untrusted(String);
 
 impl Untrusted {
+    /// Wrap sender text. The only constructor; there is no unwrap.
     pub fn new(text: impl Into<String>) -> Self {
         Self(text.into())
     }
 
+    /// Size in bytes. Safe to log: it says how much, never what.
     pub fn len(&self) -> usize {
         self.0.len()
     }

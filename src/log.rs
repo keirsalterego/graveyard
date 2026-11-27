@@ -3,6 +3,33 @@
 //! Nothing here rewrites a line. `verify` is the only reader that judges a file. The chain
 //! is tamper-evident, not tamper-proof: whoever holds the file can rebuild every hash, so
 //! the head hash is printed at the end of a run and committed with the evidence.
+//!
+//! # Why a hash chain
+//!
+//! The trace is how anyone checks a claim about a run: that nobody typed anything, that a
+//! held step was not sent, that the agent stopped when the latch was set. A plain log can be
+//! edited after the fact. A chain can't be edited quietly: change one byte of line 40 and line
+//! 40's hash is wrong; fix that hash and line 41's `prev_hash` is wrong, and so on to the end.
+//!
+//! ```text
+//! line 0  {seq:0, prev_hash:000..0,  hash:a1f3..}   run_started
+//! line 1  {seq:1, prev_hash:a1f3..,  hash:7c02..}   calendar_read
+//! line 2  {seq:2, prev_hash:7c02..,  hash:e9b4..}   mail_read
+//! ```
+//!
+//! | Change | Where `verify` stops | Test (`tests/log_verify.rs`) |
+//! |---|---|---|
+//! | One byte edited | that line: hash does not match | `an_edited_line_fails` |
+//! | A line dropped | the next line: `seq` skips | `a_dropped_line_fails` |
+//! | Two lines swapped | the first of them: `seq` out of order | `reordered_lines_fail` |
+//! | Edited and rehashed | the next line: `prev_hash` differs | `a_rehashed_edit_still_fails_on_the_next_line` |
+//! | Empty file | `Empty` | `an_empty_trace_fails` |
+//!
+//! # Durability
+//!
+//! `append` calls `sync_data` before it returns, and the engine appends `effect_prepared`
+//! before each send. So after a power cut the trace shows every effect that might have
+//! happened; the outbox key then tells the next run whether it did.
 
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
@@ -14,6 +41,9 @@ use thiserror::Error;
 use crate::event::{Event, GENESIS, Kind, Phase};
 
 /// Writer for one run's trace.
+///
+/// Invariant: `next_seq` is the number of lines written and `head` is the last line's hash;
+/// `append` is the only writer.
 pub struct Trace {
     file: File,
     run_id: String,
@@ -22,7 +52,8 @@ pub struct Trace {
 }
 
 impl Trace {
-    /// Create a new trace file. Refuses to touch an existing one.
+    /// Create a new trace file. Refuses to touch an existing one, so a run can't append to or
+    /// overwrite another run's trace. Test: `create_refuses_an_existing_trace`.
     pub fn create(path: &Path, run_id: &str) -> std::io::Result<Self> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
@@ -63,10 +94,13 @@ impl Trace {
 /// What a valid trace holds.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Summary {
+    /// Lines in the file, all valid.
     pub events: u64,
+    /// Hash of the last line. Compare it with the head committed next to the evidence.
     pub head: String,
 }
 
+/// Why a trace failed `verify`. Each variant names the first bad line, counted from 1.
 #[derive(Debug, Error)]
 pub enum VerifyError {
     #[error("cannot read trace: {0}")]

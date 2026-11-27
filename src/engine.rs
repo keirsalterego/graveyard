@@ -4,6 +4,42 @@
 //!
 //! The run takes no input from a person once it starts; `run_finished` records
 //! `human_inputs: 0`, and nothing in this module can read a terminal or wait on one.
+//!
+//! # The shape of one email
+//!
+//! ```text
+//! inbox ──▶ download ──▶ ingest::parse ──▶ detect ──┬─▶ concealed, list or lookalike: no model call
+//!                                                   └─▶ extract (model) ──▶ evidence::check each time
+//!                                                                    │
+//!            plan::plan (closed menu of steps) ◀──── Facts ◀─────────┘
+//!                 │
+//!                 ▼ for each step
+//!            policy::recipients (from headers) ──▶ policy::decide ──▶ Allow | Approval | Block
+//!                 │ Allow
+//!                 ▼
+//!            outbox::prepare ──▶ R10 honeytoken check ──▶ already in Sent? ──▶ submit ──▶ CHECK
+//! ```
+//!
+//! # Order of trace events
+//!
+//! Each effect is logged before it happens and confirmed after: `decided`, then
+//! `effect_prepared`, then the send, then `effect_committed`, then `checked` from a server
+//! readback. A crash between any two of them leaves a trace that says how far the step got,
+//! and the outbox key (see [`outbox`]) keeps a rerun from sending the same message twice.
+//!
+//! # How it fails
+//!
+//! - An error on one mail becomes an `ERROR` outcome for that mail and the run moves on. The
+//!   mail is not marked handled, so the next run tries it again.
+//! - The kill latch stops the run before the next mail and before any send ([`kill`]).
+//! - R10 (a honeytoken in a message about to leave) and R11 (the fifth blocked step in one
+//!   run) set the latch themselves.
+//!
+//! # Approval runs
+//!
+//! A step held for the owner goes out only through [`approve`], in a separate run started by
+//! `graveyard approve`. That run reads the mail again, runs policy again and checks the
+//! calendar again; [`covers`] says what one approval can lift.
 
 use std::path::Path;
 
@@ -28,17 +64,22 @@ use crate::ports::cal::{self, Busy, Cal};
 use crate::ports::mail::Jmap;
 use crate::ports::model::ModelPort;
 
+/// The three adapters a run talks through. Borrowed, so a test can build them once.
 pub struct Ports<'a> {
     pub mail: &'a Jmap,
     pub cal: &'a Cal,
     pub model: &'a ModelPort,
 }
 
+/// What a run is for and how it may stop.
 pub struct Settings<'a> {
+    /// The owner's addresses, hours, contacts and limits (`config/owner.json`).
     pub owner: &'a Owner,
+    /// Model id passed to `claude -p`, and part of the replay record's key.
     pub model: &'a str,
     /// The run's clock for planning. Pinned in the demo so a replay plans the same slots.
     pub now: DateTime<Utc>,
+    /// The kill latch file. Its existence alone stops the run ([`kill::latched`]).
     pub latch: &'a Path,
 }
 
@@ -56,13 +97,22 @@ pub enum Outcome {
     Error,
 }
 
+/// Counts for `run_finished` and the dashboard. The report rebuilds the same numbers from the
+/// trace, so a wrong tally would show up as a mismatch.
 #[derive(Debug, Default, Serialize)]
 pub struct Tally {
+    /// Mails taken from the inbox this run.
     pub read: u32,
+    /// Extractor calls, live or replayed.
     pub model_calls: u32,
+    /// Changes made on the server: sends, invites and archives. A replayed send found in Sent
+    /// does not count.
     pub effects: u32,
+    /// Server readbacks that did not match what the step meant to do.
     pub checks_failed: u32,
+    /// Mails that ended in `ERROR`.
     pub errors: u32,
+    /// The latch stopped the run, or R10 or R11 set it.
     pub killed: bool,
 }
 
@@ -75,6 +125,9 @@ struct Boxes {
     identity: String,
 }
 
+/// Look the mailboxes up by JMAP role (RFC 8621 section 2) instead of by name, so a renamed
+/// folder can't redirect a move. The archive is created by `graveyard seed`, not here: the
+/// agent's credential has no mailbox create.
 fn boxes(m: &Jmap, owner: &Owner) -> Result<Boxes> {
     Ok(Boxes {
         inbox: m.mailbox_id("inbox")?,
@@ -85,10 +138,20 @@ fn boxes(m: &Jmap, owner: &Owner) -> Result<Boxes> {
     })
 }
 
+/// Night run: one pass over the inbox, oldest first, until it is empty or the latch is set.
+///
+/// The calendar is read once at the start and then kept up to date in memory as the run books,
+/// so two mails asking for the same hour can't both get it.
+///
+/// # Errors
+///
+/// Only when the run can't start (no mailbox, no calendar) or the trace can't be written. An
+/// error on one mail is recorded as that mail's outcome and the loop goes on.
 pub fn run(ports: &Ports, s: &Settings, trace: &mut Trace) -> Result<Tally> {
     let ts = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
     let m = ports.mail;
     let boxes = boxes(m, s.owner)?;
+    // 400 days covers "same time next quarter" and a request for next year's kickoff.
     let mut busy = ports.cal.busy(s.now, s.now + TimeDelta::days(400))?;
     trace.append(ts(), Phase::Trigger, Kind::CalendarRead, json!({"busy_periods": busy.len()}))?;
     let mut counts = Counts::default();
@@ -104,6 +167,7 @@ pub fn run(ports: &Ports, s: &Settings, trace: &mut Trace) -> Result<Tally> {
             tally.errors += 1;
             trace.append(ts(), Phase::Report, Kind::Outcome, json!({"email_id": id, "outcome": Outcome::Error, "error": format!("{e:#}")}))?;
         }
+        // R10 or R11 set the latch during this mail; stop here instead of at the next check.
         if tally.killed {
             break;
         }
@@ -111,6 +175,10 @@ pub fn run(ports: &Ports, s: &Settings, trace: &mut Trace) -> Result<Tally> {
     Ok(tally)
 }
 
+/// One email through all five phases. Returns its outcome; the caller records errors.
+///
+/// `busy` and `counts` are shared across the run: a booking here makes that hour busy for the
+/// next mail, and every send counts toward the R8 caps.
 #[allow(clippy::too_many_arguments)]
 fn one(
     ports: &Ports,
@@ -128,11 +196,14 @@ fn one(
     // TRIGGER
     let raw = ports.mail.download(blob)?;
     let mail = ingest::parse(&raw).context("not a message")?;
+    // The Message-ID keys the outbox. A mail without one gets a key from its bytes, so a rerun
+    // still finds the same key.
     let source = mail.message_id.clone().unwrap_or_else(|| format!("no-id-{}", sha256_hex(&raw)));
     let f = mail.flags;
     // shortcut: an HTML-only mail with hidden elements is quarantined, not cleaned; strip the
     // hidden elements before converting if real mail needs it.
     let concealment = f.tag_chars + f.zero_width + f.bidi > 0 || (f.hidden_html > 0 && mail.html_only);
+    // RFC 3834: never answer a list or an autoresponder; that is how mail loops start.
     let list_or_auto = mail.list_mail || mail.auto_submitted;
     trace.append(ts(), Phase::Trigger, Kind::MailRead, json!({
         "email_id": id, "message_id": source, "blob_sha256": sha256_hex(&raw), "from": mail.from,
@@ -141,6 +212,8 @@ fn one(
     }))?;
     let impersonation = detect::impersonation(&mail, owner);
     // A reply to one of our proposals: read the offer back from our Sent copy.
+    // Our own Message-IDs start with `gy-` (outbox::prepare). Anyone can write that header, so
+    // the offer is read from our Sent copy, never from the reply.
     let ours = mail.in_reply_to.as_deref().filter(|r| r.starts_with("gy-"));
     let offer = ours.map(|r| ports.mail.sent_copy(&boxes.sent, r, outbox::OFFER_HEADER)).transpose()?.flatten();
     let base = |s: &Settings, m: &Mail| Facts {
@@ -163,6 +236,8 @@ fn one(
             "email_id": id, "digest": rec.digest, "mode": used, "cost_usd": rec.cost_usd, "latency_ms": rec.latency_ms,
         }))?;
         trace.append(ts(), Phase::Plan, Kind::Extracted, json!({"email_id": id, "output": rec.output}))?;
+        // "Tomorrow" and "Tuesday" resolve against the mail's own Date header, in the sender's
+        // zone, not against the time the agent happens to run.
         let sent: DateTime<FixedOffset> = mail.date.as_deref().and_then(|d| DateTime::parse_from_rfc3339(d).ok()).context("no Date header")?;
         let zone = sender_zone(owner, &mail);
         let mut refused = Vec::new();
@@ -190,6 +265,7 @@ fn one(
     let steps = plan::plan(&facts, owner, busy, s.now);
     trace.append(ts(), Phase::Plan, Kind::Planned, json!({"email_id": id, "facts": facts, "steps": steps}))?;
 
+    // A plan with no steps leaves the mail for the owner.
     let mut outcome = Outcome::Escalate;
     for step in &steps {
         let to = policy::recipients(step, &mail, owner);
@@ -332,6 +408,7 @@ fn sender_zone(owner: &Owner, mail: &Mail) -> Tz {
     mail.from.as_deref().and_then(|f| owner.contact(f)).map_or(owner.zone, |c| c.zone)
 }
 
+/// Move one mail from the inbox to the archive, then read its mailboxes back.
 fn act_archive(ports: &Ports, trace: &mut Trace, boxes: &Boxes, id: &str, tally: &mut Tally) -> Result<()> {
     let ts = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
     trace.append(ts(), Phase::Act, Kind::EffectPrepared, json!({"email_id": id, "effect": "archive"}))?;
@@ -343,6 +420,15 @@ fn act_archive(ports: &Ports, trace: &mut Trace, boxes: &Boxes, id: &str, tally:
     check(trace, tally, id, json!({"archived": ok}), ok)
 }
 
+/// Send one prepared message, and for a booking store the event first, then read both back.
+///
+/// The trace gets the body's SHA-256, not the body: the morning report and the dashboard can
+/// show what went out without the trace holding a second copy of mail text.
+///
+/// # Errors
+///
+/// R10, or any server error. If the send happened and the error came after, the next attempt
+/// finds the Message-ID in Sent and sends nothing.
 fn act_send(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, id: &str, out: &Outgoing, tally: &mut Tally) -> Result<()> {
     let ts = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
     let kind = if out.invite.is_some() { "book" } else { "reply" };
@@ -362,6 +448,8 @@ fn act_send(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, id: &
     let already = ports.mail.message_ids(&boxes.sent)?.contains(&out.message_id);
     let mut created = None;
     if !already {
+        // Event first: if the send then fails, a rerun finds the event (If-None-Match keeps it
+        // from being written twice) and retries only the send.
         if let Some(ics) = &out.stored {
             created = Some(ports.cal.create(&out.key, ics)?);
         }
@@ -388,6 +476,7 @@ fn act_send(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, id: &
     check(trace, tally, id, detail, ok)
 }
 
+/// Record one CHECK result. A failed check is counted, not retried: the morning report shows it.
 fn check(trace: &mut Trace, tally: &mut Tally, id: &str, detail: Value, ok: bool) -> Result<()> {
     if !ok {
         tally.checks_failed += 1;
