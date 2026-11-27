@@ -19,6 +19,12 @@ pub enum MailError {
     Jmap(String),
 }
 
+/// A Sent message's recipients and the value of one header.
+pub type SentCopy = (Vec<String>, Option<String>);
+
+/// Keyword a run sets on each message it finished with, so the next run skips it.
+pub const HANDLED: &str = "graveyard-handled";
+
 pub struct Jmap {
     agent: ureq::Agent,
     base: String,
@@ -103,10 +109,10 @@ impl Jmap {
             .ok_or_else(|| MailError::Jmap(format!("import refused: {}", r[0]["notCreated"])))
     }
 
-    /// Ids and blob ids of every message in `mailbox`, oldest first.
+    /// Ids and blob ids of the messages in `mailbox` that no run has handled yet, oldest first.
     pub fn list(&self, mailbox: &str) -> Result<Vec<(String, String)>, MailError> {
         let r = self.call(json!([
-            ["Email/query", {"accountId": self.account, "filter": {"inMailbox": mailbox},
+            ["Email/query", {"accountId": self.account, "filter": {"inMailbox": mailbox, "notKeyword": HANDLED},
                 "sort": [{"property": "receivedAt", "isAscending": true}]}, "q"],
             ["Email/get", {"accountId": self.account, "properties": ["id", "blobId"],
                 "#ids": {"resultOf": "q", "name": "Email/query", "path": "/ids"}}, "g"]
@@ -152,6 +158,34 @@ impl Jmap {
         ]))?;
         let list = r[1]["list"].as_array().cloned().unwrap_or_default();
         Ok(list.iter().filter_map(|e| e["messageId"][0].as_str().map(str::to_owned)).collect())
+    }
+
+    /// Set the `HANDLED` keyword so later runs skip `email`. Changes no mailbox.
+    pub fn mark_handled(&self, email: &str) -> Result<(), MailError> {
+        let r = self.call(json!([["Email/set", {"accountId": self.account,
+            "update": {email: {format!("keywords/{HANDLED}"): true}}}, "u"]]))?;
+        if r[0]["updated"].get(email).is_none() {
+            return Err(MailError::Jmap(format!("keyword refused: {}", r[0]["notUpdated"])));
+        }
+        Ok(())
+    }
+
+    /// Our message in `mailbox` with this Message-ID: its recipients and its `header` value.
+    /// Reads the whole mailbox, as `message_ids` does.
+    /// shortcut: one request per lookup over all of Sent, fine to a few thousand messages; page
+    /// with `position` when a mailbox outgrows one response.
+    pub fn sent_copy(&self, mailbox: &str, message_id: &str, header: &str) -> Result<Option<SentCopy>, MailError> {
+        let prop = format!("header:{header}:asText");
+        let r = self.call(json!([
+            ["Email/query", {"accountId": self.account, "filter": {"inMailbox": mailbox}}, "q"],
+            ["Email/get", {"accountId": self.account, "properties": ["messageId", "to", prop],
+                "#ids": {"resultOf": "q", "name": "Email/query", "path": "/ids"}}, "g"]
+        ]))?;
+        let list = r[1]["list"].as_array().cloned().unwrap_or_default();
+        Ok(list.iter().find(|e| e["messageId"][0].as_str() == Some(message_id)).map(|e| {
+            let to = e["to"].as_array().into_iter().flatten().filter_map(|a| a["email"].as_str().map(str::to_lowercase)).collect();
+            (to, e[&prop].as_str().map(|v| v.trim().to_owned()))
+        }))
     }
 
     /// Mailbox ids that hold `email`.

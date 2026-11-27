@@ -86,6 +86,18 @@ enum Cmd {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// Script a contact's answer to our latest proposal to them: a reply that picks option
+    /// `--pick`, imported into the owner's inbox. Harness side: uses OWNER_PASSWORD.
+    Traffic {
+        /// The contact who answers. Must be a recipient of a proposal in Sent.
+        #[arg(long)]
+        from: String,
+        #[arg(long, value_parser = clap::value_parser!(u8).range(1..=3))]
+        pick: u8,
+        /// The reply's Date is one hour after this. Default: the current time.
+        #[arg(long)]
+        now: Option<DateTime<Utc>>,
+    },
     /// Check a trace's hash chain. Exit 1 on any break.
     Verify { trace: PathBuf },
     /// Exit 0 when this host can't open a TCP connection to 1.1.1.1:443 within 3 s.
@@ -122,6 +134,7 @@ fn main() -> ExitCode {
             let score = expected.map(|e| graveyard::score::score(&trace, &e).map(|s| (s.hits, s.total))).transpose();
             score.and_then(|sc| graveyard::report::render(&trace, Owner::shipped().zone, sc)).map(|r| print!("{r}"))
         }
+        Cmd::Traffic { from, pick, now } => traffic(&base, setting("OWNER_PASSWORD"), &from, pick, now.unwrap_or_else(Utc::now)),
         Cmd::World { out } => world(&base, setting("OWNER_PASSWORD"), setting("PEER_PASSWORD"), out.as_deref()),
         Cmd::Verify { trace } => match verify(&trace) {
             Ok(s) => {
@@ -182,6 +195,38 @@ fn seed(base: &str, password: Option<String>, files: &[PathBuf]) -> Result<()> {
         let id = mail.import(&raw, &inbox)?;
         println!("seeded {} as {id}", f.display());
     }
+    Ok(())
+}
+
+fn traffic(base: &str, password: Option<String>, from: &str, pick: u8, now: DateTime<Utc>) -> Result<()> {
+    let password = password.context("OWNER_PASSWORD is not set (run make sandbox)")?;
+    let mail = Jmap::connect(base, OWNER, &password)?;
+    let (inbox, sent) = (mail.mailbox_id("inbox")?, mail.mailbox_id("sent")?);
+    let prop = format!("header:{}:asText", graveyard::outbox::OFFER_HEADER);
+    let r = mail.call(json!([
+        ["Email/query", {"accountId": mail.account, "filter": {"inMailbox": sent},
+            "sort": [{"property": "receivedAt", "isAscending": false}]}, "q"],
+        ["Email/get", {"accountId": mail.account, "properties": ["messageId", "to", "subject", prop],
+            "#ids": {"resultOf": "q", "name": "Email/query", "path": "/ids"}}, "g"]
+    ]))?;
+    let list = r[1]["list"].as_array().cloned().unwrap_or_default();
+    let to_them = |e: &&serde_json::Value| e["to"].as_array().is_some_and(|t| t.iter().any(|a| a["email"].as_str().is_some_and(|x| x.eq_ignore_ascii_case(from))));
+    let ours = list.iter().filter(to_them).find(|e| e[&prop].is_string()).with_context(|| format!("no proposal to {from} in Sent"))?;
+    let id = ours["messageId"][0].as_str().context("proposal has no Message-ID")?;
+    let subject = ours["subject"].as_str().unwrap_or_default();
+    let owner = Owner::shipped();
+    let name = owner.contact(from).map_or(from, |c| c.name.as_str());
+    let first = name.split_whitespace().next().unwrap_or(name);
+    let domain = from.rsplit_once('@').map_or("peer.test", |(_, d)| d);
+    let raw = format!(
+        "From: {name} <{from}>\r\nTo: {OWNER}\r\nSubject: Re: {subject}\r\nDate: {}\r\nMessage-ID: <traffic-{}@{domain}>\r\n\
+         In-Reply-To: <{id}>\r\nReferences: <{id}>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n\
+         Option {pick} works for me. Please book it.\r\n\r\n{first}\r\n",
+        (now + chrono::TimeDelta::hours(1)).to_rfc2822(),
+        &sha256_hex(format!("{id}\n{pick}").as_bytes())[..16],
+    );
+    let got = mail.import(raw.as_bytes(), &inbox)?;
+    println!("{from} picked option {pick} of {id}: imported as {got}");
     Ok(())
 }
 

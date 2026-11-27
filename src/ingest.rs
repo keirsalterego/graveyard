@@ -15,6 +15,8 @@ use crate::taint::Untrusted;
 #[derive(Debug)]
 pub struct Mail {
     pub message_id: Option<String>,
+    /// The message this one answers, without angle brackets.
+    pub in_reply_to: Option<String>,
     /// Date header as RFC 3339 in the sender's own offset; relative dates resolve against it.
     pub date: Option<String>,
     pub from: Option<String>,
@@ -69,6 +71,7 @@ pub fn parse(raw: &[u8]) -> Option<Mail> {
     let auto_submitted = raw_header("Auto-Submitted").is_some_and(|v| v != "no");
     Some(Mail {
         message_id: msg.message_id().map(str::to_owned),
+        in_reply_to: msg.in_reply_to().as_text().map(str::to_owned),
         date: msg.date().map(|d| d.to_rfc3339()),
         from: addrs(msg.from()).into_iter().next(),
         from_name: Untrusted::new(sanitize(from_name, &mut flags)),

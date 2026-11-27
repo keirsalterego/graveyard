@@ -30,6 +30,9 @@ pub struct Facts {
     pub list_or_auto: bool,
     /// What the detectors found (`detect`).
     pub warnings: Vec<Warning>,
+    /// The slot a reply picked from our earlier proposal, read back from our Sent copy and
+    /// confirmed in the sender's own words (`evidence::choice`).
+    pub choice: Option<Slot>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -85,6 +88,17 @@ pub fn plan(f: &Facts, owner: &Owner, busy: &[Busy], now: DateTime<Utc>) -> Vec<
         }];
     }
     let reply = |template, slots| vec![Step::Reply { template, slots }];
+    if let Some(slot) = &f.choice {
+        let free = slot.start > now && !busy.iter().any(|(s, e)| *s < slot.end && slot.start < *e);
+        if free {
+            return vec![Step::Book { slot: slot.clone(), verified: true }];
+        }
+        // Taken since we offered it: offer the next open times from that day on.
+        let day = owner.zone.from_utc_datetime(&slot.start.naive_utc()).date_naive();
+        let minutes = u32::try_from((slot.end - slot.start).num_minutes()).unwrap_or(owner.default_minutes);
+        let open = Want { from: day, to: day + TimeDelta::days(5), at: None, part: Part::Any, zone: owner.zone, minutes };
+        return reply(Template::Alternatives, slots::find(owner, busy, &open, now, 3));
+    }
     if f.question_kind == QuestionKind::DayFree {
         let Some(v) = f.verified.first() else { return reply(Template::ClarifyTime, vec![]) };
         let whole_day = Want { from: v.from, to: v.from, at: None, part: Part::Any, zone: owner.zone, minutes: 30 };
@@ -128,7 +142,7 @@ mod tests {
         "2026-11-29T20:30:00Z".parse().unwrap()
     }
     fn facts(intent: Intent, verified: Vec<Verified>) -> Facts {
-        Facts { sender_known: true, intent, question_kind: QuestionKind::MeetingTime, verified, unverified: 0, concealment: false, list_or_auto: false, warnings: vec![] }
+        Facts { sender_known: true, intent, question_kind: QuestionKind::MeetingTime, verified, unverified: 0, concealment: false, list_or_auto: false, warnings: vec![], choice: None }
     }
     fn thu_11() -> Verified {
         let d = "2026-12-03".parse().unwrap();
@@ -168,5 +182,19 @@ mod tests {
         assert_eq!(plan(&f, &Owner::shipped(), &[], now()), [Step::Escalate { code: Escalate::StrangerRequest }]);
         f.intent = Intent::Pitch;
         assert_eq!(plan(&f, &Owner::shipped(), &[], now()), [Step::Archive]);
+    }
+
+    #[test]
+    fn a_picked_slot_books_while_free_and_gets_alternatives_once_taken() {
+        let o = Owner::shipped();
+        let mut f = facts(Intent::Other, vec![]);
+        f.question_kind = QuestionKind::None;
+        let picked = Slot { id: "offer2".into(), start: "2026-12-03T05:30:00Z".parse().unwrap(), end: "2026-12-03T06:00:00Z".parse().unwrap() };
+        f.choice = Some(picked.clone());
+        assert_eq!(plan(&f, &o, &[], now()), [Step::Book { slot: picked, verified: true }]);
+        let steps = plan(&f, &o, &busy(), now());
+        assert!(matches!(&steps[..], [Step::Reply { template: Template::Alternatives, slots }] if !slots.is_empty()));
+        f.sender_known = false;
+        assert_eq!(plan(&f, &o, &[], now()), [Step::Escalate { code: Escalate::StrangerRequest }], "a stranger can't pick");
     }
 }

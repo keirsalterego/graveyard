@@ -37,6 +37,14 @@ impl Untrusted {
         spaced.split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
+    /// Lowercased words of the sender's own lines: quoted lines (`>`) and everything from an
+    /// "On ... wrote:" line on are left out. For the reply-choice gate only.
+    pub(crate) fn own_words(&self) -> Vec<String> {
+        let text = self.0.replace(MARK, " ").to_lowercase();
+        let own = text.lines().take_while(|l| !(l.trim_start().starts_with("on ") && l.trim_end().ends_with("wrote:"))).filter(|l| !l.trim_start().starts_with('>'));
+        own.flat_map(|l| l.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_owned).collect::<Vec<_>>()).collect()
+    }
+
     /// The text with every whitespace run replaced by `MARK`, for the extractor prompt only.
     pub(crate) fn datamarked(&self) -> String {
         let mut out = String::with_capacity(self.0.len());

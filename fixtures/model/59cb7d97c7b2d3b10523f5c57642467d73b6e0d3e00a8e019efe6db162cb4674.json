@@ -1,0 +1,24 @@
+{
+  "digest": "59cb7d97c7b2d3b10523f5c57642467d73b6e0d3e00a8e019efe6db162cb4674",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Book Option 2",
+      "Confirm the booking"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "meeting_request",
+    "needs_reply": true,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "second",
+    "question_kind": "none",
+    "summary": "Arjun says Option 2 from the earlier list of alternative times works for him and asks for it to be booked; the body gives no date or time, so the option itself is not identifiable from this email.",
+    "times": [],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00053954,
+  "latency_ms": 5539
+}

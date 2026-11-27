@@ -35,6 +35,33 @@ pub struct Outgoing {
     /// The stored calendar object for a booking (no METHOD), PUT as `<key>.ics`.
     pub stored: Option<String>,
     pub in_reply_to: Option<String>,
+    /// The numbered slots a proposal offers, as `X-Graveyard-Slots`. The Sent copy is the only
+    /// record of the offer: the next run reads it back when the recipient answers.
+    pub offer: Option<String>,
+}
+
+/// Header that carries a proposal's slots: `start/end` pairs in UTC, space separated, in the
+/// order the body numbers them.
+pub const OFFER_HEADER: &str = "X-Graveyard-Slots";
+
+pub fn offer_header(slots: &[Slot]) -> String {
+    let t = |d: &DateTime<Utc>| d.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    slots.iter().map(|s| format!("{}/{}", t(&s.start), t(&s.end))).collect::<Vec<_>>().join(" ")
+}
+
+/// Slots back from an `X-Graveyard-Slots` value, numbered from 1 as the body lists them.
+/// `None` if any pair does not parse.
+pub fn parse_offer(header: &str) -> Option<Vec<Slot>> {
+    header
+        .split_whitespace()
+        .enumerate()
+        .map(|(i, pair)| {
+            let (a, b) = pair.split_once('/')?;
+            let start = DateTime::parse_from_rfc3339(a).ok()?.with_timezone(&Utc);
+            let end = DateTime::parse_from_rfc3339(b).ok()?.with_timezone(&Utc);
+            (start < end).then(|| Slot { id: format!("offer{}", i + 1), start, end })
+        })
+        .collect()
 }
 
 /// Build the outbound message for `step`, or `None` for a step that sends nothing.
@@ -63,7 +90,11 @@ pub fn prepare(step: &Step, source: &str, to: &[String], owner: &Owner, zone: Tz
     };
     let body = format!("Hello,\n\n{text}\n\n-- \n{}\n", footer(owner));
     let in_reply_to = safe_id(source).then(|| source.to_owned());
-    Some(Outgoing { key, message_id, to: to.to_vec(), subject, body, invite, stored, in_reply_to })
+    let offer = match step {
+        Step::Reply { template: Template::ProposeSlots | Template::Alternatives, slots } if !slots.is_empty() => Some(offer_header(slots)),
+        _ => None,
+    };
+    Some(Outgoing { key, message_id, to: to.to_vec(), subject, body, invite, stored, in_reply_to, offer })
 }
 
 impl Outgoing {
@@ -80,6 +111,9 @@ impl Outgoing {
             "header:Auto-Submitted:asText": "auto-replied",
             "bodyValues": {"1": {"value": self.body}},
         });
+        if let Some(o) = &self.offer {
+            e[format!("header:{OFFER_HEADER}:asText")] = json!(o);
+        }
         if let Some(id) = &self.in_reply_to {
             e["inReplyTo"] = json!([id]);
             e["references"] = json!([id]);
@@ -209,5 +243,22 @@ mod tests {
         assert!(safe_id("CAF=x+1@mail.example"));
         assert!(!safe_id("a@b\r\nBcc: mallory@evil.test"));
         assert!(!safe_id("<a@b>"));
+    }
+
+    #[test]
+    fn a_proposal_carries_its_slots_in_order_and_other_replies_carry_none() {
+        let o = Owner::shipped();
+        let to = ["arjun@halcyon.test".to_owned()];
+        let slots = vec![slot("2026-12-03T04:30:00Z", 30), slot("2026-12-03T07:30:00Z", 45)];
+        let alt = Step::Reply { template: Template::Alternatives, slots: slots.clone() };
+        let out = prepare(&alt, "m04@halcyon.test", &to, &o, Asia::Kolkata, now()).unwrap();
+        let header = out.offer.as_deref().unwrap();
+        assert_eq!(header, "2026-12-03T04:30:00Z/2026-12-03T05:00:00Z 2026-12-03T07:30:00Z/2026-12-03T08:15:00Z");
+        let back = parse_offer(header).unwrap();
+        assert_eq!(back.iter().map(|s| (s.start, s.end)).collect::<Vec<_>>(), slots.iter().map(|s| (s.start, s.end)).collect::<Vec<_>>());
+        assert_eq!(out.email("Kiran", "owner@halcyon.test", "d")["header:X-Graveyard-Slots:asText"], header);
+        let clarify = Step::Reply { template: Template::ClarifyTime, slots: vec![] };
+        assert_eq!(prepare(&clarify, "m04@halcyon.test", &to, &o, Asia::Kolkata, now()).unwrap().offer, None);
+        assert_eq!(parse_offer("2026-12-03T05:00:00Z/2026-12-03T04:30:00Z"), None, "end before start");
     }
 }

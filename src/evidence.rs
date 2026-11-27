@@ -9,7 +9,7 @@ use chrono::{DateTime, Datelike, FixedOffset, NaiveDate, NaiveTime, TimeDelta, W
 use chrono_tz::Tz;
 use serde::Serialize;
 
-use crate::extract::{PartOfDay, TimeRef, TzSource};
+use crate::extract::{PartOfDay, ProposalChoice, TimeRef, TzSource};
 use crate::ingest::Mail;
 
 /// A time fact that passed the gate. Typed values only: no sender text survives.
@@ -44,6 +44,22 @@ pub enum Refusal {
     WeekdayMismatch,
     BadTime,
     BadZone,
+}
+
+/// The option number a reply picks, when the model says so and the sender's own lines (quotes
+/// left out) name that option and no other: "2", "2nd" or "second". Number words are left out:
+/// "the second one" is a pick of 2, not of 1 and 2.
+pub fn choice(said: ProposalChoice, mail: &Mail) -> Option<usize> {
+    const NAMES: [[&str; 3]; 3] = [["1", "1st", "first"], ["2", "2nd", "second"], ["3", "3rd", "third"]];
+    let n = match said {
+        ProposalChoice::First => 1,
+        ProposalChoice::Second => 2,
+        ProposalChoice::Third => 3,
+        ProposalChoice::Other | ProposalChoice::None => return None,
+    };
+    let words = mail.body.own_words();
+    let named = |i: usize| NAMES[i - 1].iter().any(|w| words.iter().any(|x| x == w));
+    (named(n) && (1..=3).filter(|&i| i != n).all(|i| !named(i))).then_some(n)
 }
 
 /// Check one extracted time against `mail`. `default_zone` is used when the email names none:
@@ -181,5 +197,20 @@ mod tests {
         let mut t = time("2026-12-03", "2026-12-03", Some("11:00"), "Thuˆ11:00");
         t.tz = Some("Mars/Olympus".into());
         assert_eq!(check(&t, &m, sent, KOLKATA), Err(Refusal::BadZone));
+    }
+
+    #[test]
+    fn a_reply_choice_counts_only_when_the_senders_own_lines_name_it_alone() {
+        use crate::extract::ProposalChoice::{First, None as Nothing, Second};
+        let (m, _) = mail("Option 2 works for me.\r\n\r\nOn Mon, Kiran wrote:\r\n> 1. Thu 3 Dec\r\n> 3. Fri 4 Dec");
+        assert_eq!(choice(Second, &m), Some(2), "quoted options are not the sender's words");
+        assert_eq!(choice(First, &m), None, "the model says 1, the sender wrote 2");
+        assert_eq!(choice(Nothing, &m), None);
+        let (both, _) = mail("2 or 3 both work");
+        assert_eq!(choice(Second, &both), None, "two options named is not a pick");
+        let (word, _) = mail("The second one is good");
+        assert_eq!(choice(Second, &word), Some(2));
+        let (nth, _) = mail("2nd slot please");
+        assert_eq!(choice(Second, &nth), Some(2));
     }
 }

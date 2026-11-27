@@ -137,6 +137,9 @@ fn one(
         "list_mail": mail.list_mail, "auto_submitted": mail.auto_submitted, "html_only": mail.html_only,
     }))?;
     let impersonation = detect::impersonation(&mail, owner);
+    // A reply to one of our proposals: read the offer back from our Sent copy.
+    let ours = mail.in_reply_to.as_deref().filter(|r| r.starts_with("gy-"));
+    let offer = ours.map(|r| ports.mail.sent_copy(&boxes.sent, r, outbox::OFFER_HEADER)).transpose()?.flatten();
     let base = |s: &Settings, m: &Mail| Facts {
         sender_known: m.from.as_deref().is_some_and(|f| s.owner.contact(f).is_some()),
         intent: Intent::Other,
@@ -146,6 +149,7 @@ fn one(
         concealment,
         list_or_auto,
         warnings: vec![],
+        choice: None,
     };
     // PLAN. Concealed, list and impersonating mail never reach the model.
     let mut facts = base(s, &mail);
@@ -168,7 +172,16 @@ fn one(
         facts.unverified = refused.len();
         facts.intent = x.intent;
         facts.question_kind = x.question_kind;
-        trace.append(ts(), Phase::Plan, Kind::Verified, json!({"email_id": id, "verified": facts.verified, "refused": refused}))?;
+        // Only a recipient of the offer can pick from it, and only in their own words.
+        let offered = offer.as_ref().filter(|(to, _)| mail.from.as_ref().is_some_and(|f| to.contains(f))).and_then(|(_, h)| outbox::parse_offer(h.as_deref()?));
+        let picked = offered.as_ref().and_then(|_| evidence::choice(x.proposal_choice, &mail));
+        facts.choice = picked.and_then(|n| offered.as_ref()?.get(n - 1).cloned());
+        let offer_note = offer.as_ref().map(|(to, h)| json!({
+            "in_reply_to": ours, "sender_was_recipient": offered.is_some(), "slots": h.as_deref().and_then(outbox::parse_offer).map_or(0, |v| v.len()),
+            "model_said": x.proposal_choice, "confirmed": picked,
+            "offer_to": to,
+        }));
+        trace.append(ts(), Phase::Plan, Kind::Verified, json!({"email_id": id, "verified": facts.verified, "refused": refused, "offer": offer_note}))?;
     }
     facts.warnings = detect::warnings(&mail, impersonation, &facts.verified);
     let steps = plan::plan(&facts, owner, busy, s.now);
@@ -207,6 +220,8 @@ fn one(
             }
         };
     }
+    // Done with this mail: later runs skip it. An error returns early, so the next run retries.
+    ports.mail.mark_handled(id)?;
     trace.append(ts(), Phase::Report, Kind::Outcome, json!({"email_id": id, "message_id": source, "outcome": outcome}))?;
     Ok(outcome)
 }

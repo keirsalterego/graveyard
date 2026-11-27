@@ -40,7 +40,7 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
     let mut start = Value::Null;
     let mut finish = Value::Null;
     let mut run_id = String::new();
-    let mut cost = 0.0;
+    let (mut cost, mut recorded, mut live) = (0.0, 0.0, 0u32);
     let mut order: Vec<String> = Vec::new();
     let mut mails: BTreeMap<String, Mail> = BTreeMap::new();
     for line in std::io::BufReader::new(std::fs::File::open(trace).with_context(|| format!("open {}", trace.display()))?).lines() {
@@ -64,7 +64,11 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
                 m.from = d["from"].as_str().unwrap_or("(no From)").to_owned();
                 m.flags = d["flags"].clone();
             }
-            Kind::ModelCalled => cost += d["cost_usd"].as_f64().unwrap_or(0.0),
+            Kind::ModelCalled if d["mode"] == "live" => {
+                live += 1;
+                cost += d["cost_usd"].as_f64().unwrap_or(0.0);
+            }
+            Kind::ModelCalled => recorded += d["cost_usd"].as_f64().unwrap_or(0.0),
             Kind::Extracted => m.summary = d["output"]["summary"].as_str().map(str::to_owned),
             Kind::Planned => {
                 m.warnings = d["facts"]["warnings"].as_array().cloned().unwrap_or_default();
@@ -99,7 +103,11 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
         "Read {} emails. {} model calls ({}), {} effects, {} failed checks, {} errors. Human inputs during the run: {}.",
         n(&t["read"]),
         n(&t["model_calls"]),
-        if start["model_mode"] == "replay" { format!("answered from records; ${cost:.4} when recorded, nothing spent now") } else { format!("${cost:.4}") },
+        match live {
+            0 => format!("all answered from records; ${recorded:.4} when recorded, nothing spent now"),
+            l if f64::from(l) == t["model_calls"].as_f64().unwrap_or(0.0) => format!("all live, ${cost:.4}"),
+            l => format!("{l} live for ${cost:.4}, the rest from records"),
+        },
         n(&t["effects"]),
         n(&t["checks_failed"]),
         n(&t["errors"]),

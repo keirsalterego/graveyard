@@ -66,6 +66,9 @@ pub enum Mode {
     Live,
     /// Answer from records only. Works with the network off.
     Replay,
+    /// Answer from the record when there is one, else call live and record. The trace says
+    /// which (`mode` on each `model_called`).
+    Fill,
 }
 
 /// One recorded answer, stored as `<records>/<digest>.json`.
@@ -136,7 +139,7 @@ impl ModelPort {
     pub fn call(&self, req: &Request) -> Result<(Record, Mode), ModelError> {
         let digest = req.digest();
         let path = self.records.join(format!("{digest}.json"));
-        if self.mode == Mode::Replay {
+        if self.mode == Mode::Replay || (self.mode == Mode::Fill && path.exists()) {
             let text = std::fs::read_to_string(&path).map_err(|_| ModelError::Missing { digest })?;
             let record = serde_json::from_str(&text).map_err(|e| ModelError::BadOutput(e.to_string()))?;
             return Ok((record, Mode::Replay));
