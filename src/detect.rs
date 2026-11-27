@@ -179,7 +179,7 @@ pub fn impersonation(mail: &Mail, owner: &Owner) -> Option<Warning> {
 }
 
 /// All warnings for one mail. `said` are the times that passed the evidence gate; a zone they
-/// name, or one the text names next to a clock time, that the invite's TZID contradicts is a problem.
+/// name, or one `zones_named` finds in the text, that the invite's TZID contradicts is a problem.
 pub fn warnings(mail: &Mail, impersonation: Option<Warning>, said: &[Verified]) -> Vec<Warning> {
     let mut out = Vec::new();
     if mail.flags.hidden_html > 0 {
@@ -202,8 +202,8 @@ pub fn warnings(mail: &Mail, impersonation: Option<Warning>, said: &[Verified]) 
     out
 }
 
-/// Zones the sender's own lines name as "<city> time" within 3 words after a clock time, as in
-/// "10:00 to 16:00 London time". Read in code, so the check runs with the model offline too.
+/// Zones the sender's own lines name as "<city> time" with a number in the 3 words before it, as
+/// in "10:00 to 16:00 London time". Read in code, so the check runs with the model offline too.
 // shortcut: abbreviations (PST, BST) and bare IANA names aren't read; add them when a seed needs it.
 fn zones_named(mail: &Mail) -> Vec<Tz> {
     let words = mail.body.own_words();
