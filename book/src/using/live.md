@@ -63,6 +63,6 @@ PATH=/home/you/.local/bin:/usr/bin:/bin
 
 Cron starts a job with `PATH=/usr/bin:/bin` in your home folder and reads no shell profile. The `cd` is what gives the run its `.env`, its records and `traces/`. The `PATH` line is what lets it find `claude` (`command -v claude` tells you where yours is); replay never calls `claude`, but `fill` and `live` do, and without it every new mail would end ERROR. `fill` answers a mail it has seen before from its record and calls the model for anything new. The binary on the host reaches Stalwart through the dev proxy, so `make dev-proxy` has to be up.
 
-Each pass skips mail an earlier pass finished, so running it twice in a night is safe: the 02:30 pass only sees what arrived after 02:00.
+Each pass skips mail an earlier pass finished, so running it twice in a night is safe: the 02:30 pass only sees what arrived after 02:00. If the 02:00 pass is still going at 02:30, the second one refuses to start and exits 1 (`another run holds traces/.lock`), so the two never work the same mail.
 
 I rehearsed the night under cron's bare environment, on a fresh seeded sandbox: a pass, a contact picking a slot (`graveyard traffic`), and a second pass. All three exit 0, the second pass books the slot Arjun picked, and the world matches the [closing-the-loop](../proof/close.md) evidence (`evidence/cron/`). It hasn't fired from a real crontab yet; the first scheduled night is Sun 29 Nov, 02:00 IST.

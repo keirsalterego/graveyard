@@ -47,6 +47,7 @@ Before the model:
 
 Approval runs:
 
+- One run at a time. A run, night or approval, refuses to start while another holds `traces/.lock`, so two runs can't both pass the Sent check for the same mail and send it twice. `src/main.rs:401`. Test: `tests/kill_cli.rs` `a_second_run_refuses_to_start_while_one_holds_the_lock`.
 - An approval lifts only the hold the owner saw, for the recipients they saw; policy runs again on the mail re-read from the server. `src/engine.rs:370`. Test: `engine::tests::an_approval_lifts_only_the_hold_the_owner_saw`.
 - The step must still fit the calendar: slots ahead and free, a day answer unchanged. `src/plan.rs:137`. Test: `plan::tests::a_held_step_goes_stale_when_the_calendar_moves`.
 - The night trace must verify first; an edited trace is refused. Shown in `evidence/approve/`.
@@ -74,7 +75,7 @@ One latch file, set three ways: `graveyard kill`, the dashboard's stop button, o
 
 | Where the latch is checked | Where | Test |
 |---|---|---|
-| Before a run starts: it refuses and writes no trace | `src/main.rs:389` | `tests/kill_cli.rs` `a_latched_run_refuses_to_start_and_writes_no_trace` |
+| Before a run starts: it refuses and writes no trace | `src/main.rs:390` | `tests/kill_cli.rs` `a_latched_run_refuses_to_start_and_writes_no_trace` |
 | During a model call: the whole `claude` process group gets SIGKILL | `src/ports/model.rs:245` | `model::tests::the_latch_kills_a_running_call_and_its_whole_process_group`; `scripts/stop-live.sh`: the night run stopped 3 ms after the latch while a stand-in `claude` held M01's call open, with the stand-in and its child dead and nothing sent (`evidence/stop-live/`) |
 | Before each email and before each effect (send, booking or archive) | `src/engine.rs:165`, `:307`, `:407` | `scripts/kill-anywhere.sh`: the run killed after each of 93 events, 0 effects started after the latch, every resumed night ends on the same world (`evidence/kill-anywhere/`) |
 | The dashboard button | `src/watch.rs:120` | `watch::tests::events_stream_the_newest_trace_and_the_button_sets_the_latch`; `scripts/stop-live.sh` sends the button's `POST /kill` during a night run (`evidence/stop-live/`) |
@@ -86,9 +87,9 @@ A model call also dies at 120 s on its own: `src/ports/model.rs:171`, test `mode
 Every run writes one JSONL trace. Each line holds the hash of the line before it, so an edit, a dropped line or a reorder breaks the chain. `src/event.rs:97`, `src/log.rs:139`. `graveyard verify <trace>` checks it.
 
 - Tests (`tests/log_verify.rs`): `an_edited_line_fails`, `a_dropped_line_fails`, `reordered_lines_fail`, `an_empty_trace_fails`, `a_rehashed_edit_still_fails_on_the_next_line`, `create_refuses_an_existing_trace`.
-- `run_started` records the commit, whether the tree was dirty, the binary's SHA-256, the prompt and schema hashes and the owner config hash. `src/main.rs:414`.
+- `run_started` records the commit, whether the tree was dirty, the binary's SHA-256, the prompt and schema hashes and the owner config hash. `src/main.rs:429`.
 - Each step is logged before its effect: `decided`, then `effect_prepared`, then the send, then `effect_committed`, then `checked` from a server readback. `src/engine.rs:292`, `:456`, `:482`.
-- `run_finished` records `human_inputs`: 0 for a night run, 1 for an approval run. `src/main.rs:446`.
+- `run_finished` records `human_inputs`: 0 for a night run, 1 for an approval run. `src/main.rs:461`.
 
 ## Not built yet
 

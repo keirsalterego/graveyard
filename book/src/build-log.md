@@ -50,6 +50,7 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 - `fa6db62`: R9, the dollar cap per night, moved from "cut" to code. A stand-in `claude` at $0.012 a call stopped the night at $0.048 of $0.05; the next run finished the other 7 mails on the clean night's world.
 - The crontab in this handbook couldn't find `claude`. Fixed it, and rehearsed the night's jobs under cron's bare environment ([Live mode](using/live.md)).
 - `4519837`: the dashboard's stop sent while a model call was in flight. The night stopped 3 ms after the latch, and nothing was sent ([Stop during a call](proof/stop-live.md)).
+- A run lock. A run refuses to start while another holds `traces/.lock`, so a slow 02:00 night and the 02:30 pass can't both send the same mail.
 
 ## Next
 

@@ -26,7 +26,8 @@
 //!
 //! `run` (shared by `approve`) is where the audit trail starts:
 //!
-//! 1. Refuse to start if the kill latch is set. No trace is written.
+//! 1. Refuse to start if the kill latch is set, or if another run holds `traces/.lock`. No
+//!    trace is written.
 //! 2. For an approval, verify the night trace's chain and read the held step from it.
 //! 3. Open a new trace, `traces/run-<UTC time>.jsonl`, and write `run_started`: the commit and
 //!    dirty flag baked in by `build.rs`, the binary's SHA-256, the model and mode, the planning
@@ -40,7 +41,7 @@
 //!
 //! # Tests
 //!
-//! `tests/kill_cli.rs` runs the binary with the latch set. The rest of this file is wiring, and
+//! `tests/kill_cli.rs` runs the binary with the latch set, and with the run lock held. The rest of this file is wiring, and
 //! the sandbox runs in `evidence/` and `make judge` exercise every command in it.
 
 use std::collections::HashMap;
@@ -387,6 +388,20 @@ struct RunOpts {
 fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
     if kill::latched(&o.latch) {
         bail!("kill latch {} is set; run `graveyard kill --clear` first", o.latch.display());
+    }
+    // Invariant: one run at a time per traces folder. Two runs on one inbox could both pass the
+    // Sent check for the same mail and send it twice: a slow 02:00 night and the 02:30 cron job,
+    // or an approval during a night. The OS drops the lock when the process ends, even on a crash.
+    // shortcut: the lock is per folder on this host, not per mailbox; a second host or a second
+    // traces folder on the same inbox isn't covered. Move it to the server if that ever happens.
+    // Test: tests/kill_cli.rs `a_second_run_refuses_to_start_while_one_holds_the_lock`.
+    std::fs::create_dir_all(&o.traces)?;
+    let lock_path = o.traces.join(".lock");
+    let lock = std::fs::File::create(&lock_path).with_context(|| format!("can't open {}", lock_path.display()))?;
+    match lock.try_lock() {
+        Ok(()) => {}
+        Err(std::fs::TryLockError::WouldBlock) => bail!("another run holds {}; this one did not start", lock_path.display()),
+        Err(std::fs::TryLockError::Error(e)) => return Err(e).with_context(|| format!("can't lock {}", lock_path.display())),
     }
     let password = password.context("GRAVEYARD_APP_PASSWORD is not set (run make sandbox)")?;
     // An approval names a step in a night trace. The trace must verify before it is believed.
