@@ -51,7 +51,8 @@ Approval runs:
 Credential and network:
 
 - The agent's app password has 20 permissions in a `Replace` list: no destroy, no mailbox create, no CalDAV delete, no `calendarSchedulingSend`, and nothing that mints credentials. `scripts/sandbox.sh:60`. Shown by `graveyard probe-scope` (5 of 5 refused; the owner's password, as a control, 5 of 5 allowed).
-- Stalwart sits only on an `internal: true` network with no route out. `compose.yml:27`; checked by `scripts/sandbox.sh:79` on every sandbox start.
+- Stalwart sits only on an `internal: true` network with no route out. `compose.yml:62`; checked by `scripts/sandbox.sh:79` on every sandbox start.
+- In the judge path the agent runs in its own container on that same network, with the app password and nothing else: no `.env`, no `.sandbox/`, no owner password. `compose.yml` service `agent`. `make judge` shows no TCP to `1.1.1.1:443` and no DNS, against a control that reaches Stalwart (`evidence/judge/`).
 
 ## 2. Live monitoring
 
@@ -94,4 +95,3 @@ Stated so nobody reads more into the above than is there:
 - No end-to-end run has tripped R10 or R11; both are shown by unit tests only. A fresh-sandbox replay after adding them still scores 10 of 11 with no kill events, so neither fires on normal mail.
 - No test kills a run between emails or between a decision and its send; the checks are in code at the lines above.
 - Kill latency has not been measured.
-- The agent runs on the host in development. Running it inside the internal network, next to Stalwart, is the judge path still being built.
