@@ -65,6 +65,16 @@ Rebuild it any time from a trace:
 cargo run -q -- report traces/run-<id>.jsonl --expected seeds/expected.json
 ```
 
+## A first night in shadow
+
+Before the agent sends anything for you, run a night that changes nothing:
+
+```text
+graveyard run --shadow --model-mode fill
+```
+
+It reads every mail, decides every step and writes the morning report, which says "Would send" and "Would book" where a real night says "Sent" and "Booked". It logs in with `GRAVEYARD_SHADOW_PASSWORD`, which `make sandbox` mints with read permissions only, so the server refuses a write even if the code tried one. It marks nothing handled, so the first real night does the same work. It calls the model as a real night does, so it costs the same. [A night that changes nothing](../proof/shadow.md) shows it on the 28 seeds.
+
 ## Running it every night
 
 `graveyard run` makes one pass and exits. To run it overnight, schedule it. A crontab for a host set to IST, with a pass at 02:00 and another at 02:30 for replies that came in between:

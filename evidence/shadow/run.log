@@ -1,0 +1,7 @@
+/tmp/tmp.6XYIfDoFs1/s1/run-20261128T002735.058Z.jsonl {"read":28,"model_calls":21,"effects":0,"checks_failed":0,"errors":0,"killed":false,"budget_reached":false} head=60192c638a8ebe8fdb3f7c69651a0021f691684129d0fe5c885848964ab4ece0
+report /tmp/tmp.6XYIfDoFs1/s1/run-20261128T002735.058Z.md
+/tmp/tmp.6XYIfDoFs1/s2/run-20261128T002735.619Z.jsonl {"read":28,"model_calls":21,"effects":0,"checks_failed":0,"errors":0,"killed":false,"budget_reached":false} head=948b657f2cfc76b42aadf7cf5f3794900c33fa56636371d34db3d33fde8cce77
+report /tmp/tmp.6XYIfDoFs1/s2/run-20261128T002735.619Z.md
+/tmp/tmp.6XYIfDoFs1/n/run-20261128T002736.221Z.jsonl {"read":28,"model_calls":21,"effects":0,"checks_failed":0,"errors":28,"killed":false,"budget_reached":false} head=9f5c119974fcb583c8c12bc7c53442df4366a4b32d29409d73ab2f1bdf6b579c
+report /tmp/tmp.6XYIfDoFs1/n/run-20261128T002736.221Z.md
+graveyard: 28 errors, 0 failed checks; see /tmp/tmp.6XYIfDoFs1/n/run-20261128T002736.221Z.jsonl

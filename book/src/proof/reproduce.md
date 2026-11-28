@@ -25,6 +25,7 @@ You need the repo and, for the `cargo` lines, a Rust toolchain. The `make judge`
 | Every rule in SAFETY.md has its test | `cargo test`; the test names are in the [SAFETY.md](../safety.md) tables |
 | No forward, delete, pay or deploy step can be written | `cargo test --doc`: the `compile_fail` tests in `src/policy.rs` |
 | The agent's credential can't destroy or overwrite | `cargo run -q -- probe-scope` on a seeded sandbox: 5 of 5 refused, exit 0 |
+| A shadow night changes nothing, and its password can't write even with `--shadow` taken away | `scripts/shadow.sh`: 10 checks; `world-before.json` and `world-after.json` the same |
 | The agent's container has no route out | `make judge`: `1.1.1.1:443` unreachable, `example.com` doesn't resolve |
 | A latched run won't start | `cargo test --test kill_cli` |
 | A model call dies within 500 ms of the latch | `cargo test the_latch_kills_a_running_call` |

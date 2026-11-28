@@ -27,11 +27,12 @@ From `make judge` on the 28 seed mails, with recorded model answers and every ma
 | Budget: a night that would cost more than $0.05 | Stopped before the next call could pass it, at $0.048 after 4 calls; the next run finished the other 24 on the clean night's world | `scripts/budget.sh`, `evidence/budget/` |
 | Faults: a failed, garbled or hung model call; no recorded answer; the mail server gone mid-run | 5 of 5: nothing half-sent or sent twice, and the next run ends on the same world as a clean night | `scripts/faults.sh`, `evidence/faults/` |
 | A booking the server holds wrong: an event with no attendees already under M01's key | The read-back fails, the run exits 1, and the report puts Sam under "Needs you"; the planted event is left alone, nothing is sent twice, and the next run sends nothing | `scripts/check-fault.sh`, `evidence/check-fault/` |
+| A shadow night: every step decided and logged, nothing written | 28 of 28 read and scored, 0 effects committed, the server the same byte for byte after it; the night's code on the shadow password has each write refused | `scripts/shadow.sh`, `evidence/shadow/` |
 | The night under cron's bare environment, then a contact picks an offered slot, then the next night | 6 of 6 jobs exit 0; the next pass books the slot Arjun picked; 26 h later one nudge goes to the one offer still open, with the slot Arjun took left out; 11 sent, none twice, no two events overlapping | `scripts/cron.sh`, `evidence/cron/` |
 
 The kill, stop, budget and fault rows ran again on the 28 G2 seeds at `78c0e16`; each folder names its commit and keeps the first, 11-seed result in a note.
 
-CI runs `make judge` on amd64 and on arm64, and five of these scripts (cron, budget, faults, stop-live, check-fault) on a clean runner on every push, with no model call: job `proofs` in `.github/workflows/check.yml`. First green on `c93ed74`, 58 s to 3 min 42 s per script. On arm64 (`ubuntu-24.04-arm`, first at `517bb1f`) `make judge` gets the same 28 of 28 and the same world digest as on amd64, in 66 s with the image build. Kill-anywhere takes 33 minutes for its 224 nights (`evidence/kill-anywhere/`), so it stays a local run.
+CI runs `make judge` on amd64 and on arm64, and six of these scripts (cron, budget, faults, stop-live, check-fault, shadow) on a clean runner on every push, with no model call: job `proofs` in `.github/workflows/check.yml`. First green on `c93ed74`, 58 s to 3 min 42 s per script. On arm64 (`ubuntu-24.04-arm`, first at `517bb1f`) `make judge` gets the same 28 of 28 and the same world digest as on amd64, in 66 s with the image build. Kill-anywhere takes 33 minutes for its 224 nights (`evidence/kill-anywhere/`), so it stays a local run.
 
 ## What Sam got
 

@@ -1,0 +1,10 @@
+ok   exits: shadow, shadow again, night code on the shadow credential: 0 0 1
+ok   shadow nights: read / effects committed: 28 / 0, 28 / 0
+ok   every logged step says shadow: 16 of 16
+ok   run_started says shadow: True
+ok   the second shadow night gets the same outcomes: same
+ok   score: score 28 of 28
+ok   report: shadow line, would send, would book, would file: yes
+ok   night code on the shadow credential: effects committed / errors: 0 / 28
+ok   server before and after all three runs: same
+ok   mallory's inbox: 0

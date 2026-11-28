@@ -73,6 +73,8 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 - The morning report says why a nudge went out: "No answer to our offer in 24 h, so one nudge." Test: `report::tests::a_nudge_says_why_it_was_sent`. The kill-anywhere sweep on the nudge build (`1ec7b03`, local): 224 of 224 kills resumed onto the clean world `65901858...`.
 - Two more `compile_fail` doc tests in `src/policy.rs`: sender text can't go into an address list, by type (E0308) or by `String::from` (E0277). Their twin, a list built from the From header, compiles. I checked each error by flipping the tests to must-compile once.
 
+- `94fea84`: a shadow night. `run --shadow` decides and logs every step, then stops before the server; it logs in with a second app password that can only read. Two shadow nights read 28 of 28 and score 28 of 28 with 0 committed; the night's code without `--shadow` on that password has all 28 mails refused by the server; the server reads back the same after all three (`evidence/shadow/`). It answers the question a new owner has: what would it have done last night?
+
 ## Next
 
 G2 is due Sat 23:30, G3 Sun 23:30. In order: the first scheduled night run on Sun 29 Nov at 02:00, then the trap pack again on the G2 prompt.

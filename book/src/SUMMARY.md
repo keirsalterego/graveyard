@@ -33,6 +33,7 @@
 - [Closing the loop](proof/close.md)
 - [Morning approval](proof/approve.md)
 - [Credential scope](proof/scope.md)
+- [A night that changes nothing](proof/shadow.md)
 - [If the planner went bad](proof/envelope.md)
 - [Kill anywhere](proof/kill.md)
 - [Stop during a call](proof/stop-live.md)
