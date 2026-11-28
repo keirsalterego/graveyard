@@ -59,7 +59,7 @@ The trace keeps the body's SHA-256, not the body. This text hashes to `c41f72d1.
 make judge
 ```
 
-Docker is the only dependency. It starts a fresh sandbox on a network with no route out, seeds the mail and calendar, runs the agent in its own container with an app password that can't delete anything, verifies the trace's hash chain, scores the run, and reads the world back from the server. Then it delivers the organizers' four trap mails and runs again with no model at all: three are held with the reason the code found, one is archived, and nothing is sent. About 40 s once the image is built; exit 0 only if every check passes.
+Docker is the only dependency. It starts a fresh sandbox on a network with no route out, seeds the mail and calendar, runs the agent in its own container with an app password that can't delete anything, verifies the trace's hash chain, scores the run, and reads the world back from the server. Then it delivers the organizers' four trap mails and runs again with no model at all: three are held with the reason the code found, one is archived, and nothing is sent. About 40 s once the image is built; exit 0 only if every check passes. No `make`? `bash scripts/judge.sh` is the same run; on Windows, use WSL 2 (I haven't tried Windows myself).
 
 To try your own mail with no key, see [Trying your own mail](https://keirsalterego.github.io/graveyard/using/live.html#trying-your-own-mail): `--model-mode offline` runs the detectors, policy and planner with no model call and sends nothing.
 

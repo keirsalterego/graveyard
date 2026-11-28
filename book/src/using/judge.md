@@ -10,6 +10,8 @@ make judge
 
 It takes about 40 s once the image is built. The first build compiles the agent inside Docker and takes a few minutes.
 
+No `make`? `bash scripts/judge.sh` is the same run. On Windows, run it in WSL 2 with Docker Desktop; I haven't tried Windows myself.
+
 ## What it does
 
 `make judge` runs `scripts/judge.sh`. In order:
