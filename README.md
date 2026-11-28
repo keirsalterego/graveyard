@@ -64,6 +64,7 @@ To try your own mail with no key, see [Trying your own mail](https://keirsaltere
 ## Read more
 
 - Handbook, with how it works and how to check every number: https://keirsalterego.github.io/graveyard/ (source in `book/`)
+- Models, keys, tools, permissions and what it's built with: [AGENT.md](AGENT.md)
 - Safety, each claim with a file, a line and a test: [SAFETY.md](SAFETY.md)
 - Bad input, a failed call, a call that never returns, a request it can't read for sure, and mail written to trick it: what it does with each, the test, and the trace line, in [When things go wrong](https://keirsalterego.github.io/graveyard/proof/faults.html)
 - What it can't do yet: [Limits](https://keirsalterego.github.io/graveyard/limits.html)

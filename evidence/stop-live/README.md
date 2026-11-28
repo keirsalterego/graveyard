@@ -31,6 +31,8 @@ ok   next run exit / errors: 0 / 0
 ok   world after the next run: same as a clean night
 ```
 
+Since Sat Nov 28 07:33 IST the script has one more check, after this run: the stand-in `claude` writes how many `*PASSWORD` variables it got. That run printed `ok   password variables the run had / the stand-in got: 5 / 0`, and every other row passed. The files here are still from the run above. CI runs the script with the new check on every push.
+
 The trace, `stopped.jsonl`, has six events. After `run_started` and `calendar_read`:
 
 | seq | ts (UTC) | kind | data |

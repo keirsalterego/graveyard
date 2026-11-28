@@ -21,6 +21,7 @@
 
 # Safety
 
+- [AGENT.md](agent.md)
 - [SAFETY.md](safety.md)
 
 # Proof

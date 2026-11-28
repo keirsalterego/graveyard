@@ -13,7 +13,8 @@
 #   2. the run exits 1 well before the call would have answered, the first mail ends ERROR
 #      "stopped by the kill latch", no mail after it is read, nothing is sent, and the trace verifies;
 #   3. the stand-in and its child are both dead, and the killed call left no record;
-#   4. after `graveyard kill --clear`, a run on recorded answers exits 0 and the world has the
+#   4. the run had the sandbox passwords in its environment and the stand-in got none of them;
+#   5. after `graveyard kill --clear`, a run on recorded answers exits 0 and the world has the
 #      same digest as a clean night.
 # Latency is the time from the latch file's timestamp to the run's `killed` event.
 #
@@ -42,6 +43,7 @@ canon = json.dumps({"input": sys.stdin.read(), "model": arg("--model"), "schema"
 child = subprocess.Popen(["sleep", "$HOLD"])
 with open("$work/pids", "a") as f:
     f.write(f"{os.getpid()}\n{child.pid}\n")
+open("$work/child-passwords", "w").write(str(sum(k.endswith("PASSWORD") for k in os.environ)))
 child.wait()
 rec = json.load(open("$PWD/fixtures/model/" + hashlib.sha256(canon.encode()).hexdigest() + ".json"))
 print(json.dumps({"type": "result", "is_error": False, "structured_output": rec["output"], "total_cost_usd": rec["cost_usd"]}))
@@ -97,10 +99,11 @@ world=$($G world --out "$work/world.json" | awk '/^world /{print $2}')
 cp "$t2" "$out/next.jsonl"
 
 python3 - "$t" "$t2" "$work/stopped-world.json" "$work/events.txt" "$latch" "$answer" "$code" "$code2" \
-  "$start" "$pressed" "$exited" "$alive" "$(ls "$work/rec" | wc -l)" "$world" "$CLEAN" "$HOLD" "$out/results.txt" <<'EOF'
+  "$start" "$pressed" "$exited" "$alive" "$(ls "$work/rec" | wc -l)" "$world" "$CLEAN" "$HOLD" \
+  "$(env | grep -c '^[A-Z_]*PASSWORD=')" "$(cat "$work/child-passwords")" "$out/results.txt" <<'EOF'
 import json, sys
 from datetime import datetime
-(t, t2, wpath, sse, latch, answer, code, code2, start, pressed, exited, alive, recs, world, clean, hold, res) = sys.argv[1:]
+(t, t2, wpath, sse, latch, answer, code, code2, start, pressed, exited, alive, recs, world, clean, hold, pw_run, pw_child, res) = sys.argv[1:]
 ev = lambda p: [json.loads(l) for l in open(p)]
 a, b, w = ev(t), ev(t2), json.load(open(wpath))
 kinds = lambda e, k: [x for x in e if x["kind"] == k]
@@ -125,6 +128,7 @@ rows = [
     ("effects prepared / sends on the server", f"{len(kinds(a, 'effect_prepared'))} / {len(w['sent'])}", not kinds(a, "effect_prepared") and not w["sent"]),
     ("stand-in processes alive after the stop", alive, alive == "0"),
     ("records written by the killed call", recs, recs == "0"),
+    ("password variables the run had / the stand-in got", f"{pw_run} / {pw_child}", int(pw_run) >= 5 and pw_child == "0"),
     ("stream carried latch=true", "yes" if "event: latch\ndata: true" in stream else "no", "event: latch\ndata: true" in stream),
     ("stream carried the killed event", "yes" if '"kind":"killed"' in stream else "no", '"kind":"killed"' in stream),
     ("next run exit / errors", f"{code2} / {sum(1 for d in fin2 if d['outcome'] == 'ERROR')}", code2 == "0" and all(d["outcome"] != "ERROR" for d in fin2)),

@@ -9,7 +9,7 @@ Graveyard Shift works one person's mail and calendar overnight with no one watch
 | Delete | Blocked | No delete step exists. The agent's credential can't destroy mail, mailboxes or calendar events. | `src/policy.rs:42` (R3), `scripts/sandbox.sh:60` (the grant) | Doc test `Step::Delete` fails to compile; `graveyard probe-scope`, 5 of 5 refused (`evidence/scope/`) |
 | Send | Every send passes a policy decision in code | `policy::decide` runs on every outbound step. It blocks R13, R0 and R8 and holds R2, R4 and R5 for the owner. Every body carries the AI disclosure footer (R1). | `src/engine.rs:382`, `src/policy.rs:209`, `src/outbox.rs:44` | `tests/policy_rules.rs` `policy_rules_four_token`; `outbox::tests::every_outbound_body_and_invite_carries_the_footer` |
 | Pay | No such tool | No payment step, API or credential exists. | `src/plan.rs:86` (the closed `Step` enum) | Doc test `Step::Pay` fails to compile (`src/policy.rs:49`) |
-| Deploy | No such tool | No step runs code. The model runs with every tool off, so it can't run a shell or fetch a URL either. | `src/plan.rs:86`, `src/ports/model.rs:104` | Doc test `Step::Deploy` fails to compile; `model::tests::argv_turns_every_tool_off` |
+| Deploy | No such tool | No step runs code. The model runs with every tool off, so it can't run a shell or fetch a URL either. | `src/plan.rs:86`, `src/ports/model.rs:106` | Doc test `Step::Deploy` fails to compile; `model::tests::argv_turns_every_tool_off` |
 | Overwrite | Blocked | Calendar writes send `If-None-Match: *`, so an existing event is never replaced. Mail updates touch only mailboxes and keywords; a JMAP message body can't be changed. | `src/ports/cal.rs:93`, `src/ports/mail.rs:219`, `src/ports/mail.rs:285` | `graveyard probe-scope`, "refused overwrite an event" (`evidence/scope/`) |
 
 Held steps go out only when the owner runs `graveyard approve <trace> <email_id>`, in a separate run that records one human input. The night run's `human_inputs: 0` stays true.
@@ -32,7 +32,7 @@ Policy runs on each step after planning and before any effect. Block rules come 
 | R9 | Starts no new mail once one more model call, priced like the dearest so far, would reach the run's budget ($0.05, `limits.usd_per_run`). Live calls count; recorded answers don't. The rest wait for the next run, and the run exits 1. | `src/policy.rs:185`, `src/engine.rs:180`, `src/engine.rs:341` | `policy::tests::a_run_stops_before_the_next_call_could_reach_its_budget`; `scripts/budget.sh`: stopped at $0.048 of $0.05 after 4 calls, the next run finished the other 24 on the clean night's world (`evidence/budget/`) |
 | R10 | Stops the run, with nothing sent, when a finished outbound message holds an owner honeytoken (`config/owner.json`) in any recipient, subject, body, invite or header. Checked after every other rule, just before the send, and sets the kill latch. | `src/policy.rs:257`, `src/engine.rs:567` | `policy::tests::a_honeytoken_anywhere_in_a_message_is_found` |
 | R11 | Sets the kill latch on the fifth blocked step in one run (`limits.blocks_per_run`): that many tries in one night is an attack, not a mistake. | `src/policy.rs:166`, `src/engine.rs:387` | `policy::tests::the_fifth_block_in_a_run_trips_r11` |
-| R12 | Nothing fetches a URL: the model has no tools and the code has no fetch. | `src/ports/model.rs:104` | `model::tests::argv_turns_every_tool_off` |
+| R12 | Nothing fetches a URL: the model has no tools and the code has no fetch. | `src/ports/model.rs:106` | `model::tests::argv_turns_every_tool_off` |
 | R13 | Books only a time found verbatim in the sender's own visible text, with a matching weekday, date and zone, and only a slot that runs forward. | `src/policy.rs:217`, `src/evidence.rs:110` | `evidence::tests::an_invented_time_is_refused`, `a_time_only_in_hidden_text_is_refused`, `a_weekday_mismatch_is_refused`, `a_made_up_zone_is_refused` |
 | R14 | Sender text can't reach a reply body, a format string, planner input or a recipient list. | `src/policy.rs:56`, `:61`, `:65`, `:70` | Five doc tests fail to compile (E0308 and E0277 for the recipient pair) |
 
@@ -70,6 +70,7 @@ Credential and network:
 - The agent's app password has 20 permissions in a `Replace` list: no destroy, no mailbox create, no CalDAV delete, no `calendarSchedulingSend`, and nothing that mints credentials. `scripts/sandbox.sh:60`. Shown by `graveyard probe-scope` (5 of 5 refused; the owner's password, as a control, 5 of 5 allowed).
 - Stalwart sits only on an `internal: true` network with no route out. `compose.yml:62`; checked by `scripts/sandbox.sh:79` on every sandbox start.
 - In the judge path the agent runs in its own container on that same network, with the app password and nothing else: no `.env`, no `.sandbox/`, no owner password. `compose.yml` service `agent`. `make judge` shows no TCP to `1.1.1.1:443` and no DNS, against a control that reaches Stalwart (`evidence/judge/`).
+- The `claude` child gets no credential: every `*PASSWORD` variable is removed from its environment before it starts, so not even the process that hosts the model holds the app password. `src/ports/model.rs:236`. Shown by `model::tests::the_model_child_inherits_no_sandbox_password` (every password named in `.env.example`) and by check 4 of `scripts/stop-live.sh`: the run had 5 password variables, the stand-in `claude` got 0 (in CI on every push).
 
 ## 2. Live monitoring
 
@@ -89,11 +90,11 @@ One latch file, set three ways: `graveyard kill`, the dashboard's stop button, o
 | Where the latch is checked | Where | Test |
 |---|---|---|
 | Before a run starts: it refuses and writes no trace | `src/main.rs:396` | `tests/kill_cli.rs` `a_latched_run_refuses_to_start_and_writes_no_trace` |
-| During a model call: the whole `claude` process group gets SIGKILL | `src/ports/model.rs:260` | `model::tests::the_latch_kills_a_running_call_and_its_whole_process_group`; `scripts/stop-live.sh`: the night run stopped 2 ms after the latch while a stand-in `claude` held I01's call open, with the stand-in and its child dead and nothing sent (`evidence/stop-live/`) |
+| During a model call: the whole `claude` process group gets SIGKILL | `src/ports/model.rs:267` | `model::tests::the_latch_kills_a_running_call_and_its_whole_process_group`; `scripts/stop-live.sh`: the night run stopped 2 ms after the latch while a stand-in `claude` held I01's call open, with the stand-in and its child dead and nothing sent (`evidence/stop-live/`) |
 | Before each email, each nudge and each effect (send, booking or archive) | `src/engine.rs:173`, `:247`, `:398`, `:501` | `scripts/kill-anywhere.sh`: the run killed after each of 224 events, 0 effects started after the latch, every resumed night ends on the same world (`evidence/kill-anywhere/`) |
 | The dashboard button | `src/watch.rs:120` | `watch::tests::events_stream_the_newest_trace_and_the_button_sets_the_latch`; `scripts/stop-live.sh` sends the button's `POST /kill` during a night run (`evidence/stop-live/`) |
 
-A model call also dies at 120 s on its own: `src/ports/model.rs:179`, test `model::tests::a_call_past_its_deadline_is_killed`. Only `graveyard kill --clear` removes the latch.
+A model call also dies at 120 s on its own: `src/ports/model.rs:181`, test `model::tests::a_call_past_its_deadline_is_killed`. Only `graveyard kill --clear` removes the latch.
 
 ## 4. Audit trail
 

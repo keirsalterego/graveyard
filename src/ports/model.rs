@@ -25,7 +25,8 @@
 //! | `--json-schema` | the answer must match the extraction schema |
 //!
 //! The child runs in an empty folder under the temp dir, so no `CLAUDE.md` or project file sits
-//! next to it, and the email text goes in on stdin, never on the command line. I never send
+//! next to it, with no `*PASSWORD` variable in its environment, and the email text goes in on
+//! stdin, never on the command line. I never send
 //! temperature, top_p, top_k, a prefill or a forced tool choice.
 //!
 //! # Three modes
@@ -56,7 +57,8 @@
 //!
 //! # Tests
 //!
-//! `argv_turns_every_tool_off`, `digest_is_stable_and_covers_the_input`,
+//! `argv_turns_every_tool_off`, `the_model_child_inherits_no_sandbox_password`,
+//! `digest_is_stable_and_covers_the_input`,
 //! `the_latch_kills_a_running_call_and_its_whole_process_group`,
 //! `a_call_past_its_deadline_is_killed`, `replay_reads_a_record_and_never_fills_a_gap`,
 //! `offline_reads_no_record_and_starts_no_process`. The
@@ -230,8 +232,13 @@ impl ModelPort {
         let cwd = std::env::temp_dir().join("graveyard-model-cwd");
         std::fs::create_dir_all(&cwd)?;
         let start = Instant::now();
+        let mut cmd = Command::new(&self.bin);
+        // SAFETY: the child inherits no password, so only the executor holds a credential.
+        for (name, _) in std::env::vars_os().filter(|(k, _)| is_password(k)) {
+            cmd.env_remove(name);
+        }
         // Own process group, so a kill takes the whole child tree with it.
-        let mut child = Command::new(&self.bin)
+        let mut child = cmd
             .args(req.argv())
             .current_dir(&cwd)
             .stdin(Stdio::piped())
@@ -292,6 +299,12 @@ impl ModelPort {
     }
 }
 
+/// True for an environment variable that holds a password. Every sandbox credential is named
+/// `*PASSWORD` (`.env.example`); `ANTHROPIC_API_KEY` is not, so a key login still reaches `claude`.
+fn is_password(name: &std::ffi::OsStr) -> bool {
+    name.to_string_lossy().ends_with("PASSWORD")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -311,6 +324,19 @@ mod tests {
             assert!(argv.iter().any(|a| a == flag), "missing {flag}");
         }
         assert!(!argv.iter().any(|a| a == "--dangerously-skip-permissions" || a == "--allowedTools"));
+    }
+
+    #[test]
+    fn the_model_child_inherits_no_sandbox_password() {
+        let example = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/.env.example")).unwrap();
+        let names: Vec<&str> = example.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('=')).map(|(k, _)| k).collect();
+        assert!(names.len() >= 6, "{names:?}");
+        for name in names {
+            assert_eq!(is_password(name.as_ref()), name != "ANTHROPIC_API_KEY", "{name}");
+        }
+        for name in ["PATH", "HOME"] {
+            assert!(!is_password(name.as_ref()));
+        }
     }
 
     #[test]
