@@ -7,6 +7,10 @@ sandbox:
 # Development only: forward 127.0.0.1:18080 to Stalwart. Not part of the judge path.
 dev-proxy:
 	docker compose -f compose.yml -f compose.dev.yml up -d devproxy
+	@# Return only once Stalwart answers through the forwarder: one seed right after a cold boot
+	@# (Sat Nov 28) lost its first connection.
+	@for i in $$(seq 50); do curl -fs -m 2 -o /dev/null http://127.0.0.1:18080/healthz/live && exit 0; sleep 0.2; done; \
+	  echo "dev-proxy: 127.0.0.1:18080 not answering after 50 tries" >&2; exit 1
 
 sandbox-down:
 	docker compose -f compose.yml -f compose.dev.yml --profile tools down -v --remove-orphans

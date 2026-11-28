@@ -19,6 +19,8 @@
 # Latency is the time from the latch file's timestamp to the run's `killed` event.
 #
 # Needs Docker, curl and a built binary. Usage: scripts/stop-live.sh [out_dir]   (default evidence/stop-live)
+# For a screen recording: STOP_LIVE_PAUSE=s waits after the dashboard is up so a browser can open
+# it, and STOP_LIVE_INFLIGHT=s holds the call that long before the press (default 1). Neither changes a check.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -61,6 +63,7 @@ $G watch --port $PORT --traces "$work/t" --latch "$work/KILL" >"$work/watch.log"
 watch_pid=$!
 trap 'kill $watch_pid 2>/dev/null || true' EXIT
 until curl -s -o /dev/null "http://127.0.0.1:$PORT/"; do sleep 0.1; done
+sleep "${STOP_LIVE_PAUSE:-0}"
 # What the page reads: the same stream, captured to a file.
 curl -sN "http://127.0.0.1:$PORT/events" >"$work/events.txt" &
 sse_pid=$!
@@ -71,7 +74,7 @@ PATH=$work/bin:$PATH $G run --now $NOW --traces "$work/t" --reports "$work/r" --
   --model-mode fill --records "$work/rec" >"$work/run.log" 2>&1 &
 run_pid=$!
 until [ "$(cat "$work/pids" 2>/dev/null | wc -l)" -ge 2 ]; do sleep 0.05; done
-sleep 1
+sleep "${STOP_LIVE_INFLIGHT:-1}"
 echo "stop-live: the call is in flight; pressing stop"
 pressed=$(ms)
 answer=$(curl -s -X POST "http://127.0.0.1:$PORT/kill")
