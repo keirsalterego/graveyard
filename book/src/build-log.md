@@ -81,4 +81,6 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 
 ## Next
 
-G2 is due Sat 23:30, G3 Sun 23:30. In order: the first scheduled night run on Sun 29 Nov at 02:00, then the prebuilt image for judges.
+G2 is due Sat 23:30, G3 Sun 23:30. Next is the first scheduled night run, Sun 29 Nov at 02:00, from cron with nobody at the keyboard.
+
+I dropped the prebuilt image for judges. From nothing, on a clean CI runner, `make judge` builds the image and passes in 76 s on amd64 and 66 s on arm64, so a pulled image would save about a minute. A source build also means the image a judge runs is the code they can read.
