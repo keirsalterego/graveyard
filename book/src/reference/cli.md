@@ -36,6 +36,7 @@ The commands split by who runs them and which credential they hold. Settings com
 |---|---|---|---|
 | agent | `run` | `GRAVEYARD_APP_PASSWORD` | one night pass over the inbox; writes a trace and a report |
 | agent | `run --shadow` | `GRAVEYARD_SHADOW_PASSWORD` | the same night, changing nothing; the report says what it would have done |
+| harness | `run --no-detectors` | `GRAVEYARD_APP_PASSWORD` | the trap pack ablation only: the night with `detect` and the concealment quarantine off |
 | agent | `probe-scope` | `GRAVEYARD_APP_PASSWORD` | tries what the agent must never do; exit 0 only if all 5 are refused |
 | owner | `approve <trace> <email_id>` | `GRAVEYARD_APP_PASSWORD` | sends one held step, in its own run with one human input |
 | owner | `kill`, `kill --clear` | none | sets or clears the latch |
@@ -61,6 +62,7 @@ Every command takes `--jmap <URL>`. The default is `GRAVEYARD_JMAP_URL`, then th
 | | `--latch` | `KILL` | the kill latch file |
 | | `--traces`, `--reports` | `traces`, `reports` | output folders |
 | | `--shadow` | off | plan and log every step, change nothing; uses `GRAVEYARD_SHADOW_PASSWORD` |
+| | `--no-detectors` | off | ablation only: no concealment quarantine, no `detect` checks; recorded in `run_started` |
 | `approve` | `--now` | the real clock | a booking must still be in the future at this time |
 | | `--latch`, `--traces`, `--reports` | as `run` | |
 | `kill` | `--clear` | | remove the latch instead of setting it |

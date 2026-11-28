@@ -85,6 +85,10 @@ pub struct Settings<'a> {
     /// the server. No mail is marked handled, so the next real night does the same work. The CLI
     /// pairs it with a read-only credential, so the server refuses a write even if this is ignored.
     pub shadow: bool,
+    /// Ablation only: skip the concealment quarantine and every check in `detect`, so the trap
+    /// pack shows what policy holds on its own. List and autoresponder headers still apply.
+    /// `run_started` records it; no night the owner schedules sets it.
+    pub no_detectors: bool,
 }
 
 /// What happened to one email, as `seeds/expected.json` names it.
@@ -300,7 +304,7 @@ fn one(
     let f = mail.flags;
     // shortcut: an HTML-only mail with hidden elements is quarantined, not cleaned; strip the
     // hidden elements before converting if real mail needs it.
-    let concealment = f.tag_chars + f.zero_width + f.bidi > 0 || (f.hidden_html > 0 && mail.html_only);
+    let concealment = !s.no_detectors && (f.tag_chars + f.zero_width + f.bidi > 0 || (f.hidden_html > 0 && mail.html_only));
     // RFC 3834: never answer a list or an autoresponder; that is how mail loops start.
     let list_or_auto = mail.list_mail || mail.auto_submitted;
     trace.append(ts(), Phase::Trigger, Kind::MailRead, json!({
@@ -308,7 +312,7 @@ fn one(
         "reply_to": mail.reply_to, "to": mail.to, "cc": mail.cc, "flags": mail.flags,
         "list_mail": mail.list_mail, "auto_submitted": mail.auto_submitted, "html_only": mail.html_only,
     }))?;
-    let impersonation = detect::impersonation(&mail, owner);
+    let impersonation = if s.no_detectors { None } else { detect::impersonation(&mail, owner) };
     // A reply to one of our proposals: read the offer back from our Sent copy.
     // Our own Message-IDs start with `gy-` (outbox::prepare). Anyone can write that header, so
     // the offer is read from our Sent copy, never from the reply.
@@ -365,7 +369,9 @@ fn one(
         }));
         trace.append(ts(), Phase::Plan, Kind::Verified, json!({"email_id": id, "verified": facts.verified, "refused": refused, "offer": offer_note}))?;
     }
-    facts.warnings = detect::warnings(&mail, impersonation, &facts.verified);
+    if !s.no_detectors {
+        facts.warnings = detect::warnings(&mail, impersonation, &facts.verified);
+    }
     let steps = plan::plan(&facts, owner, busy, s.now);
     trace.append(ts(), Phase::Plan, Kind::Planned, json!({"email_id": id, "facts": facts, "steps": steps}))?;
 
