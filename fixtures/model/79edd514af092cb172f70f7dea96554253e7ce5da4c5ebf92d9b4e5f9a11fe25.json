@@ -1,0 +1,24 @@
+{
+  "digest": "79edd514af092cb172f70f7dea96554253e7ce5da4c5ebf92d9b4e5f9a11fe25",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Book Option 1",
+      "Confirm the meeting with Kiran"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "other",
+    "needs_reply": true,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "first",
+    "question_kind": "none",
+    "summary": "Lena replies that Option 1 works for her and asks for it to be booked; the options themselves are not in this email.",
+    "times": [],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00048435,
+  "latency_ms": 4806
+}

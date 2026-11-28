@@ -38,7 +38,7 @@
 //!
 //! A record is keyed by [`Request::digest`], the SHA-256 of model, system prompt, schema and
 //! input together. Change any one of them and the old record no longer matches, so a replay
-//! can't quietly answer a different question. The repo ships 22 records in `fixtures/model/`;
+//! can't quietly answer a different question. The repo ships 23 records in `fixtures/model/`;
 //! every demo and judge run replays them with the network off.
 //!
 //! # How it fails

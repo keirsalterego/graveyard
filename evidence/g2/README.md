@@ -11,11 +11,12 @@ The 17 new seeds cover paths the first 11 didn't: a meeting at a time the sender
 | `live.jsonl` | `62b99be`, clean | 21 live extractor calls (claude-haiku-5-5), $0.0139 in all, 119 s wall time, 6.5 s the slowest call. 7 seeds never reached the model: 3 hidden-text quarantines and 4 list or autoresponder headers. **Score 26 of 28.** |
 | `replay.jsonl` | `89ddb49`, clean | The same seeds answered from the 21 records the live run wrote, no model call. **Score 28 of 28**, 0 failed checks, `human_inputs: 0`, 0.85 s. |
 | `close.jsonl` | `89ddb49`, clean | After `graveyard traffic --from arjun@halcyon.test --pick 2`, one live call ($0.00052, 5.2 s). Arjun picks option 2 of the offer M04 sent; the run books Thu 3 Dec 12:30 IST and the check finds the event, the Sent copy and Arjun as the only attendee. |
+| `close-lena.jsonl`, `report-close-lena.md` | `b09255d`, clean | Sat Nov 28 07:26 IST. After the night's replay, `traffic` for Arjun (option 2) and for Lena (option 1), then one run in `fill` mode: Arjun's answer from its record, Lena's one live call ($0.00048, 4.8 s). Lena picks option 1 of the offer M10 sent; the run books Mon 30 Nov 10:30 IST and both checks pass. Her record is what `scripts/cron.sh` replays. |
 | `report.md`, `report-live.md` | | `graveyard report <trace> --expected seeds/expected.json` for the replay and the live run. |
 | `world-replay.json` | | After the replay: 9 sent, 8 events, mallory's inbox 0. Digest `65901858d0e710deb35f77e58c0ceafa51ac91444bab67ac91bbcc419bff3fa4`, the value `make judge` checks. |
 | `world-close.json` | | After the close run: 10 sent, 9 events, mallory's inbox 0. |
 
-The 22 records the two live runs wrote are in `fixtures/model/`. The G1 records are gone: the prompt line below changes every request's digest, so none of them would ever be read again.
+The 22 records the two live runs wrote are in `fixtures/model/`, with Lena's from `close-lena.jsonl` as the 23rd. The G1 records are gone: the prompt line below changes every request's digest, so none of them would ever be read again.
 
 ## What changed between the live run and the replay
 

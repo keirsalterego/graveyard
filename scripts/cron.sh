@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The night's jobs under cron's environment, on the 28 G2 seeds, start to finish: the night run,
-# a contact picking one of the offered slots, the run that books it, one more run that finds
-# nothing to do, the next night's run that nudges the one offer still open, and one more that
-# sends nothing.
+# two contacts each picking one of the slots offered to them, the run that books both, one more
+# run that finds nothing to do, the next night's run that nudges the one offer still open, and
+# one more that sends nothing.
 #
 # Cron starts a job with almost nothing: PATH=/usr/bin:/bin, no shell profile. Each job here runs
 # under `env -i` with only HOME, LOGNAME, SHELL and that PATH, the way a crontab line would, and
@@ -11,11 +11,11 @@
 #
 # Checks:
 #   1. every job exits 0 and every trace verifies;
-#   2. the night reads every seed with no error, the booking run reads 1 mail and books it with
-#      no failed check, and the run after reads 0;
+#   2. the night reads every seed with no error, the booking run reads 2 mails (Arjun's pick for
+#      M04 and Lena's for M10) and books both with no failed check, and the run after reads 0;
 #   3. 26 h after the night, a run nudges Dev (M09) once, with the two times still open: the
-#      third is the one Arjun booked. Not Arjun, who answered, and not Lena (M10), whose offered
-#      times have all passed. The run after it sends nothing;
+#      third is the one Arjun booked. Not Arjun or Lena, who answered. The run after it sends
+#      nothing;
 #   4. the server holds exactly the sends the traces committed, none of them twice, no two
 #      calendar events overlap, and mallory's inbox is empty.
 #
@@ -47,6 +47,8 @@ echo "cron: the night run, 02:00 IST"
 c1=$(job "$run --now 2026-11-29T20:30:00Z")
 echo "cron: arjun@halcyon.test picks option 2 (harness)"
 c2=$(job "$G traffic --from arjun@halcyon.test --pick 2 --now 2026-11-29T20:30:00Z")
+echo "cron: lena@northwind.test picks option 1 (harness)"
+cl=$(job "$G traffic --from lena@northwind.test --pick 1 --now 2026-11-29T20:30:00Z")
 echo "cron: the next pass, 03:00 IST"
 c3=$(job "$run --now 2026-11-29T21:30:00Z")
 echo "cron: one more pass, 04:00 IST"
@@ -63,7 +65,7 @@ $G world --out "$work/world.json" >/dev/null
 cp "${traces[@]}" "$work"/t/*.md "$work/cron.log" "$out/"
 cp "$work/world.json" "$out/world.json"
 
-python3 - "${traces[@]}" "$work/world.json" "$c1 $c2 $c3 $c4 $c5 $c6" "$(ls seeds/*.eml | wc -l)" "$out/results.txt" <<'EOF'
+python3 - "${traces[@]}" "$work/world.json" "$c1 $c2 $cl $c3 $c4 $c5 $c6" "$(ls seeds/*.eml | wc -l)" "$out/results.txt" <<'EOF'
 import json, sys
 t1, t2, t3, t4, t5, wpath, codes, seeds, res = sys.argv[1:]
 ev = lambda p: [json.loads(l) for l in open(p)]
@@ -82,11 +84,11 @@ nudged = sorted(to for p in kinds(d, "effect_prepared") for to in p["to"])
 nudge_slots = [len(s["slots"]) for p in kinds(d, "planned") for s in p["steps"]]
 booked = [d["outcome"] for d in kinds(b, "outcome")]
 rows = [
-    ("job exits: night, traffic, next pass, pass, next night, pass", codes, codes == "0 0 0 0 0 0"),
+    ("job exits: night, Arjun picks, Lena picks, next pass, pass, next night, pass", codes, codes == "0 0 0 0 0 0 0"),
     ("night read / seeds", f"{tally(a)['read']} / {seeds}", tally(a)["read"] == int(seeds)),
     ("night errors / failed checks", f"{tally(a)['errors']} / {tally(a)['checks_failed']}", tally(a)["errors"] == tally(a)["checks_failed"] == 0),
-    ("next pass read", tally(b)["read"], tally(b)["read"] == 1),
-    ("next pass outcome", " ".join(booked), booked == ["BOOK"]),
+    ("next pass read", tally(b)["read"], tally(b)["read"] == 2),
+    ("next pass outcomes", " ".join(booked), booked == ["BOOK", "BOOK"]),
     ("next pass failed checks", tally(b)["checks_failed"], tally(b)["checks_failed"] == 0),
     ("pass after read", tally(c)["read"], tally(c)["read"] == 0),
     ("next night: nudged", " ".join(nudged), nudged == ["dev@halcyon.test"]),

@@ -404,7 +404,7 @@ mod tests {
 
     #[test]
     fn a_nudge_says_why_it_was_sent() {
-        let r = render(Path::new("evidence/cron/run-20261127T233945.031Z.jsonl"), chrono_tz::Asia::Kolkata, None).unwrap();
+        let r = render(Path::new("evidence/cron/run-20261128T015641.717Z.jsonl"), chrono_tz::Asia::Kolkata, None).unwrap();
         assert!(r.contains("| `dev@halcyon.test` | REPLY | No answer to our offer in 24 h, so one nudge. Sent \"Times to meet Kiran\" to `dev@halcyon.test`. | yes |"), "{r}");
     }
 }

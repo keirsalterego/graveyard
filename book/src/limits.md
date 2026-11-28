@@ -21,7 +21,7 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 ## Known misses
 
 - **One stray zero-width space quarantines a real mail.** A pasted signature can do it. The owner sees it under "Needs you".
-- **R9 guesses the next call's price** from the dearest call so far, so the first call of a night, or one dearer than all before it, can pass the $0.05 cap. The 22 recorded calls differ by $0.00042 at most, and no real night has reached the cap: it has only stopped a run under a stand-in priced at $0.012 a call (`evidence/budget/`).
+- **R9 guesses the next call's price** from the dearest call so far, so the first call of a night, or one dearer than all before it, can pass the $0.05 cap. The 23 recorded calls differ by $0.00042 at most, and no real night has reached the cap: it has only stopped a run under a stand-in priced at $0.012 a call (`evidence/budget/`).
 - **Policy checks a booking's shape, not its length.** It blocks one that ends before it starts (R13) or falls outside owner hours (R6). A 9-hour booking inside one long window would pass `decide`; only the planner keeps meetings to their asked length.
 - **Impersonation is a heuristic.** A lookalike that claims no title and no known name ("Accounts Team") passes it. It's then a stranger, and R4 holds any reply.
 - **The invite zone check reads two forms only:** "London time" and an abbreviation like "EST", each after a number. A bare IANA name, a two-letter form ("ET", "PT") or a lowercase abbreviation ("est" is French for "is") goes unread, so with the model offline a conflict worded that way isn't caught. An abbreviation that can mean several zones (IST: India, Ireland, Israel) flags a conflict only when the invite is in none of them.
