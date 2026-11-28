@@ -349,8 +349,8 @@ fn world(base: &str, owner_pw: Option<String>, peer_pw: Option<String>, out: Opt
     Ok(())
 }
 
-/// SAFETY: these limits live in the server's grant (`scripts/sandbox.sh`), not in our code, so
-/// they hold even if the agent's code is wrong. Each try is read back, not taken on the reply.
+/// SAFETY: four of these limits are the server's grant (`scripts/sandbox.sh`); the overwrite is
+/// refused by the `If-None-Match: *` our `Cal` sends. Each try is read back, not taken on the reply.
 fn probe_scope(base: &str, password: Option<String>) -> Result<()> {
     let pw = password.context("GRAVEYARD_APP_PASSWORD is not set (run make sandbox)")?;
     let m = Jmap::connect(base, OWNER, &pw)?;

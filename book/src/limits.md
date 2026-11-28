@@ -27,6 +27,10 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 - **Impersonation is a heuristic.** A lookalike that claims no title and no known name ("Accounts Team") passes it. It's then a stranger, and R4 holds any reply.
 - **The invite zone check reads two forms only:** "London time" and an abbreviation like "EST", each after a number. A bare IANA name, a two-letter form ("ET", "PT") or a lowercase abbreviation ("est" is French for "is") goes unread, so with the model offline a conflict worded that way isn't caught. An abbreviation that can mean several zones (IST: India, Ireland, Israel) flags a conflict only when the invite is in none of them.
 - **A nudge is stopped only by a reply to the offer.** The check is an inbound mail whose In-Reply-To is the offer's Message-ID. A contact who answers in a new thread still gets one nudge.
+- **The sender's address is believed as written.** No SPF, DKIM or DMARC result is read. A forged From with a contact's exact address is treated as that contact, so it can get a reply or a booking inside the owner's hours. The lookalike check only catches addresses that differ from a contact's.
+- **The latch doesn't cancel a request already sent.** A mail or calendar request on the wire finishes or hits its 30 s timeout. A booking is two requests, the event then the invite, with no latch check between them.
+- **R13 trusts the planner's own `verified` flag.** Policy blocks a booking marked unverified; it doesn't recheck one marked verified. The compromised-planner test sets the flag at random, so it doesn't cover a planner that lies about it.
+- **A live answer with no cost field counts as $0,** so R9 wouldn't see that call's price. Every answer recorded so far has one.
 - **Hidden HTML is read from inline styles only,** not stylesheets or classes. When a text/plain part exists, that's what the model reads anyway.
 
 ## Small numbers

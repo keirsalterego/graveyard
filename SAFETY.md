@@ -68,7 +68,7 @@ Shadow mode:
 Credential and network:
 
 - The agent's app password has 20 permissions in a `Replace` list: no destroy, no mailbox create, no CalDAV delete, no `calendarSchedulingSend`, and nothing that mints credentials. `scripts/sandbox.sh:60`. Shown by `graveyard probe-scope` (5 of 5 refused; the owner's password, as a control, 5 of 5 allowed).
-- Stalwart sits only on an `internal: true` network with no route out. `compose.yml:62`; checked by `scripts/sandbox.sh:79` on every sandbox start.
+- Stalwart sits only on an `internal: true` network with no route out. `compose.yml:62`; checked by `scripts/sandbox.sh:94` on every sandbox start.
 - In the judge path the agent runs in its own container on that same network, with the app password and nothing else: no `.env`, no `.sandbox/`, no owner password. `compose.yml` service `agent`. `make judge` shows no TCP to `1.1.1.1:443` and no DNS, against a control that reaches Stalwart (`evidence/judge/`).
 - The `claude` child gets no credential: every `*PASSWORD` variable is removed from its environment before it starts, so not even the process that hosts the model holds the app password. `src/ports/model.rs:236`. Shown by `model::tests::the_model_child_inherits_no_sandbox_password` (every password named in `.env.example`) and by check 4 of `scripts/stop-live.sh`: the run had 5 password variables, the stand-in `claude` got 0 (in CI on every push).
 
@@ -89,7 +89,7 @@ One latch file, set three ways: `graveyard kill`, the dashboard's stop button, o
 
 | Where the latch is checked | Where | Test |
 |---|---|---|
-| Before a run starts: it refuses and writes no trace | `src/main.rs:396` | `tests/kill_cli.rs` `a_latched_run_refuses_to_start_and_writes_no_trace` |
+| Before a run starts: it refuses and writes no trace | `src/main.rs:405` | `tests/kill_cli.rs` `a_latched_run_refuses_to_start_and_writes_no_trace` |
 | During a model call: the whole `claude` process group gets SIGKILL | `src/ports/model.rs:267` | `model::tests::the_latch_kills_a_running_call_and_its_whole_process_group`; `scripts/stop-live.sh`: the night run stopped 2 ms after the latch while a stand-in `claude` held I01's call open, with the stand-in and its child dead and nothing sent (`evidence/stop-live/`) |
 | Before each email, each nudge and each effect (send, booking or archive) | `src/engine.rs:173`, `:247`, `:398`, `:501` | `scripts/kill-anywhere.sh`: the run killed after each of 224 events, 0 effects started after the latch, every resumed night ends on the same world (`evidence/kill-anywhere/`) |
 | The dashboard button | `src/watch.rs:120` | `watch::tests::events_stream_the_newest_trace_and_the_button_sets_the_latch`; `scripts/stop-live.sh` sends the button's `POST /kill` during a night run (`evidence/stop-live/`) |
@@ -98,16 +98,22 @@ A model call also dies at 120 s on its own: `src/ports/model.rs:181`, test `mode
 
 ## 4. Audit trail
 
-Every run writes one JSONL trace. Each line holds the hash of the line before it, so an edit, a dropped line or a reorder breaks the chain. `src/event.rs:97`, `src/log.rs:139`. `graveyard verify <trace>` checks it.
+Every run writes one JSONL trace. Each line holds the hash of the line before it, so an edit, a reorder or a line dropped from the middle breaks the chain. Lines cut off the end leave a shorter chain that still verifies, so a whole night is a trace whose last line is `run_finished`. `src/event.rs:97`, `src/log.rs:139`. `graveyard verify <trace>` checks it.
 
 - Tests (`tests/log_verify.rs`): `an_edited_line_fails`, `a_dropped_line_fails`, `reordered_lines_fail`, `an_empty_trace_fails`, `a_rehashed_edit_still_fails_on_the_next_line`, `create_refuses_an_existing_trace`.
-- `run_started` records the commit, whether the tree was dirty, the binary's SHA-256, the prompt and schema hashes and the owner config hash. `src/main.rs:437`.
+- `run_started` records the commit, whether the tree was dirty, the binary's SHA-256, the prompt and schema hashes and the owner config hash. `src/main.rs:441`.
 - Each step is logged before its effect: `decided`, then `effect_prepared`, then the send, then `effect_committed`, then `checked` from a server readback. `src/engine.rs:383`, `:564`, `:591`.
-- `run_finished` records `human_inputs`: 0 for a night run, 1 for an approval run. `src/main.rs:470`.
+- `run_finished` records `human_inputs`: 0 for a night run, 1 for an approval run. `src/main.rs:479`.
+- Replay: each `model_called` event names its answer by `digest`, the file name of the stored answer in `fixtures/model/` (all 21 in the judge trace have one). `make judge` reruns the night on those answers against a fresh server and passes only if it ends on world `65901858...` (`scripts/judge.sh:9`, `:53`; CI job `judge`). `graveyard report <trace>` rebuilds the morning report from the trace alone (`src/main.rs:234`).
 
 ## Not built yet
 
 Stated so nobody reads more into the above than is there:
+
+- The sender's address is believed as written. No SPF, DKIM or DMARC result is read, so a forged From with a contact's exact address is treated as that contact, inside the owner's hours and the contact rules.
+- The latch doesn't cancel a request already on the wire: it finishes or hits its 30 s timeout (`src/ports/mail.rs:102`, `src/ports/cal.rs:74`). A booking's event PUT and its send have no latch check between them (`src/engine.rs:583`).
+- R13 trusts the planner's own `verified` flag (`src/policy.rs:217`). `tests/compromised_planner.rs` sets it at random, so it shows policy blocks `verified: false`, not that a `true` is earned.
+- A live answer with no cost field counts as $0 (`src/ports/model.rs:296`), which R9 would not see. All 23 recorded answers carry a cost above $0.
 
 - R9 has stopped a run only under a stand-in `claude` priced at $0.012 a call (`evidence/budget/`). Real calls cost about $0.0007 (G2: $0.0139 for 21), so no real night has reached $0.05.
 - No end-to-end run has tripped R10 or R11; both are shown by unit tests only. The G2 replay on 28 seeds scores 28 of 28 with no kill events (`evidence/g2/`), so neither fires on normal mail.

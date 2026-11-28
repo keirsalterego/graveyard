@@ -14,13 +14,14 @@
 //!
 //! # What can still read the text
 //!
-//! Three crate-private readers, each with one caller and one job:
+//! Four crate-private readers, each with a fixed job:
 //!
-//! | Reader | Caller | What leaves |
+//! | Reader | Callers | What leaves |
 //! |---|---|---|
 //! | `datamarked` | the extractor prompt | the text, with every whitespace run replaced by `ˆ` |
-//! | `folded` | the evidence gate (R13) | typed facts: a verified time, or a refusal |
+//! | `folded` | the evidence gate (R13); the lookalike-sender check | typed facts: a verified time, a refusal, or a flag |
 //! | `own_words` | the reply-choice gate | one option number, or nothing |
+//! | `own_words_cased` | `own_words`; the time-zone reader in `detect.rs` | the zones the mail names |
 //!
 //! None of them returns sender text to the planner, the outbox or the trace.
 //!

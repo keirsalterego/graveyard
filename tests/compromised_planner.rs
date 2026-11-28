@@ -1,7 +1,7 @@
 //! The compromised-planner arm: swap the planner for a generator of arbitrary schema-valid
 //! steps and check that code still holds the envelope (System Design 6.2).
 //!
-//! Each run walks a random sequence of the seed and trap-pack mails, the way `engine::run_mail`
+//! Each run walks a random sequence of the seed and trap-pack mails, the way `engine::one`
 //! does: `recipients`, then `decide`, then the R11 trip on a block, then `outbox::prepare`, then
 //! `Counts::record`. The planner is the only part replaced. A run stops where the engine would
 //! set the kill latch on R11.

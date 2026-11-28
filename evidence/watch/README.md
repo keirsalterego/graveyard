@@ -13,4 +13,4 @@ Tests, in `src/watch.rs`:
 - `a_foreign_host_gets_403`: a request whose Host is not 127.0.0.1 or localhost is refused, and the latch stays unset (DNS rebinding).
 - `events_stream_the_newest_trace_and_the_button_sets_the_latch`: the newest trace is streamed, a half-written line is held back, and the button's POST sets the latch.
 
-The button's request sent during a night run, while a model call was in flight, is in `evidence/stop-live/`: the run stopped 3 ms after the latch and sent nothing.
+The button's request sent during a night run, while a model call was in flight, is in `evidence/stop-live/`: the run stopped 2 ms after the latch and sent nothing.

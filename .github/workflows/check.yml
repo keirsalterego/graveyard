@@ -1,4 +1,4 @@
-# On every push: the tests, the judge path and four proof scripts on clean runners, and a secret
+# On every push: the tests, the judge path and six proof scripts on clean runners, and a secret
 # scan of the whole history. No job calls the model: recorded answers or a stand-in `claude` only.
 name: check
 

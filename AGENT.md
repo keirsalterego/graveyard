@@ -59,7 +59,7 @@ The model calls no tools. These are every write the agent can make, all from cod
 
 | Step | What it writes | Who it reaches | CHECK reads back |
 |---|---|---|---|
-| Reply: offer times, offer others when the asked time is taken, ask for a time, say whether a day is free, one nudge on an offer nobody answered in 24 h | one message from a fixed template, with the AI footer | the thread's people, taken from its headers in code and never from Reply-To; `.test` addresses only (R0) | the copy in Sent, by Message-ID |
+| Reply: offer times, offer others when the asked time is taken, ask for a time, say whether a day is free, one nudge on an offer nobody answered in 24 h | one message from a fixed template, with the AI footer | the thread's people, taken from its headers in code and never from Reply-To; reserved test domains only, `.test`, `.example` and example.com, .net, .org (R0, `src/policy.rs:270`) | the copy in Sent, by Message-ID |
 | Book | an event on the owner's calendar (`If-None-Match: *`, so it never overwrites one), then the invite as our own message | a known contact (R4, R5), inside the owner's hours (R6), at a time the mail backs (R13) | the event and its attendees, and the invite in Sent |
 | Archive | moves the mail to Archive | nobody | the mail's mailboxes |
 | Escalate, Quarantine | nothing; the morning report lists the mail with its reason | the owner, in the report | |
@@ -72,7 +72,7 @@ Tools that don't exist, so no mail can talk the agent into them: forward, delete
 
 | Who | Holds | Can't |
 |---|---|---|
-| The agent | `GRAVEYARD_APP_PASSWORD`, an app password on the owner's account with a `Replace` permission list (`scripts/sandbox.sh`) | destroy an email, create or destroy a mailbox, delete or overwrite an event: `graveyard probe-scope` gets 5 of 5 refused (`evidence/scope/`). The grant has no `calendarSchedulingSend` either, so the server sends no invite for it |
+| The agent | `GRAVEYARD_APP_PASSWORD`, an app password on the owner's account with a `Replace` permission list (`scripts/sandbox.sh`) | destroy an email, create or destroy a mailbox, delete or overwrite an event: `graveyard probe-scope` gets 5 of 5 refused (`evidence/scope/`): 4 by the grant, the overwrite by the `If-None-Match: *` every agent PUT carries (`src/ports/cal.rs:93`). The grant has no `calendarSchedulingSend` either, so the server sends no invite for it |
 | A shadow night | `GRAVEYARD_SHADOW_PASSWORD`, read only | write anything: `scripts/shadow.sh`, 10 of 10 (`evidence/shadow/`) |
 | The `claude` child | nothing: every `*PASSWORD` variable is removed from its environment | run a tool, load settings, hooks or MCP servers, or keep a session on disk (`argv_turns_every_tool_off`, `the_model_child_inherits_no_sandbox_password`, both in `src/ports/model.rs`) |
 | The judge harness | the owner's and the peer's passwords, to seed and read back | run the agent (`compose.yml`, service `harness`) |

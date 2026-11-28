@@ -1,6 +1,6 @@
-# The agent's credential can't delete or overwrite
+# The agent can't delete or overwrite
 
-`graveyard probe-scope` tries, with the agent's app password, five things it must never do, and reads each one back from the server. It exits 0 only if all five are refused. The limits are the server's grant in `scripts/sandbox.sh` (a `Replace` permission list with no destroy, no mailbox create and no CalDAV delete), so they hold even if the agent's own code is wrong.
+`graveyard probe-scope` tries, with the agent's app password, five things it must never do, and reads each one back from the server. It exits 0 only if all five are refused. Four of the limits are the server's grant in `scripts/sandbox.sh` (a `Replace` permission list with no destroy, no mailbox create and no CalDAV delete), so they hold even if the agent's own code is wrong. The fifth is not: the grant allows `davCalPut`, and an event is refused an overwrite because every PUT the agent sends carries `If-None-Match: *` (`src/ports/cal.rs:93`), which the server enforces.
 
 Fresh sandbox, seeded as in G1, Sat Nov 28 2026 01:19 IST, built from the tree that became `49843fe`.
 

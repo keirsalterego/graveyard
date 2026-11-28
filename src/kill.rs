@@ -39,10 +39,10 @@
 //! # How it fails
 //!
 //! A check is a `stat` call, so a run notices the latch at its next check, not at the instant it
-//! is set. Between two checks the engine may finish one effect it already started; an effect is a
-//! single JMAP or CalDAV request. On recorded answers a run stops within 92 ms of the latch at
-//! all 218 boundaries where it had something left to stop (`evidence/kill-anywhere/`). A running
-//! model call stops within 500 ms of the latch in its test.
+//! is set. Between two checks the engine may finish one effect it already started: a JMAP send, or
+//! for a booking a CalDAV PUT then the send. On recorded answers a run stops within 92 ms of the
+//! latch at all 218 boundaries where it had something left to stop (`evidence/kill-anywhere/`). A
+//! running model call stops within 500 ms of the latch in its test.
 //!
 //! # Tests
 //!

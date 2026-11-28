@@ -9,7 +9,7 @@ make sandbox      # Stalwart on the internal network, the world loaded, new pass
 make dev-proxy    # forwards 127.0.0.1:18080 to Stalwart, for cargo run on the host
 ```
 
-`make sandbox` wipes any earlier sandbox. It writes four passwords to `.env` (mode 600): the admin, the owner (Kiran), a peer account used to read the attacker's inbox, and the agent's app password. `.env` is in `.gitignore` from the first commit.
+`make sandbox` wipes any earlier sandbox. It writes five passwords to `.env` (mode 600): the admin, the owner (Kiran), a peer account used to read the attacker's inbox, the agent's app password, and a shadow app password whose writes are refused (`scripts/shadow.sh`). `.env` is in `.gitignore` from the first commit.
 
 The dev proxy is the only way in from the host, and it exists only in `compose.dev.yml`. The judge path doesn't start it.
 
