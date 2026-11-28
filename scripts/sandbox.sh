@@ -70,6 +70,21 @@ app=$(printf '%s\n' "$out" | sed -n 's/.*Secret: \(app_[^[:space:]]*\).*/\1/p')
 [ -n "$app" ] || { echo "sandbox: no secret in the CLI output" >&2; exit 1; }
 setenv GRAVEYARD_APP_PASSWORD "$app"
 
+# The shadow credential for `run --shadow`: the agent's read permissions and no write, so the
+# server refuses every send, file, flag and booking even if the code tried one.
+ro=""
+for p in authenticate jmapMailboxGet jmapMailboxQuery jmapEmailGet jmapEmailQuery jmapEmailChanges \
+  jmapThreadGet jmapIdentityGet jmapBlobGet davCalPropFind davCalGet davCalQuery davCalMultiGet \
+  davCalFreeBusyQuery; do
+  ro="$ro\"$p\":true,"
+done
+echo "sandbox: create the read-only shadow app password"
+out=$(CLI_USER=owner@halcyon.test CLI_PASSWORD=$owner_pw dc run --rm -T cli --no-color create AppPassword \
+  --json "{\"description\":\"graveyard shadow\",\"permissions\":{\"@type\":\"Replace\",\"permissions\":{${ro%,}}}}")
+shadow=$(printf '%s\n' "$out" | sed -n 's/.*Secret: \(app_[^[:space:]]*\).*/\1/p')
+[ -n "$shadow" ] || { echo "sandbox: no shadow secret in the CLI output" >&2; exit 1; }
+setenv GRAVEYARD_SHADOW_PASSWORD "$shadow"
+
 # The secret goes in on stdin, so it never shows up in the host's process list.
 echo "sandbox: check JMAP as the agent"
 printf '%s\n' "$app" | dc exec -T stalwart sh -c \

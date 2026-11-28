@@ -81,6 +81,10 @@ pub struct Settings<'a> {
     pub now: DateTime<Utc>,
     /// The kill latch file. Its existence alone stops the run ([`kill::latched`]).
     pub latch: &'a Path,
+    /// Shadow night: plan, decide and log every step with what it would send, then stop before
+    /// the server. No mail is marked handled, so the next real night does the same work. The CLI
+    /// pairs it with a read-only credential, so the server refuses a write even if this is ignored.
+    pub shadow: bool,
 }
 
 /// What happened to one email, as `seeds/expected.json` names it.
@@ -187,7 +191,8 @@ pub fn run(ports: &Ports, s: &Settings, trace: &mut Trace) -> Result<Tally> {
             break;
         }
     }
-    if !tally.killed
+    if !s.shadow
+        && !tally.killed
         && !tally.budget_reached
         && let Err(e) = nudge(ports, s, trace, &boxes, &busy, &mut counts, &mut tally)
     {
@@ -390,7 +395,7 @@ fn one(
                 return Ok(Outcome::Error);
             }
             (Decision::Allow, Step::Archive) => {
-                act_archive(ports, trace, boxes, id, tally)?;
+                act_archive(ports, s.shadow, trace, boxes, id, tally)?;
                 Outcome::Archive
             }
             (Decision::Allow, Step::Reply { .. } | Step::Book { .. }) => {
@@ -407,7 +412,10 @@ fn one(
         };
     }
     // Done with this mail: later runs skip it. An error returns early, so the next run retries.
-    ports.mail.mark_handled(id)?;
+    // A shadow night leaves it unhandled: the owner's first real night still has it to do.
+    if !s.shadow {
+        ports.mail.mark_handled(id)?;
+    }
     trace.append(ts(), Phase::Report, Kind::Outcome, json!({"email_id": id, "message_id": source, "outcome": outcome}))?;
     Ok(outcome)
 }
@@ -510,9 +518,16 @@ fn sender_zone(owner: &Owner, mail: &Mail) -> Tz {
 }
 
 /// Move one mail from the inbox to the archive, then read its mailboxes back.
-fn act_archive(ports: &Ports, trace: &mut Trace, boxes: &Boxes, id: &str, tally: &mut Tally) -> Result<()> {
+fn act_archive(ports: &Ports, shadow: bool, trace: &mut Trace, boxes: &Boxes, id: &str, tally: &mut Tally) -> Result<()> {
     let ts = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
-    trace.append(ts(), Phase::Act, Kind::EffectPrepared, json!({"email_id": id, "effect": "archive"}))?;
+    let mut prepared = json!({"email_id": id, "effect": "archive"});
+    if shadow {
+        prepared["shadow"] = json!(true);
+    }
+    trace.append(ts(), Phase::Act, Kind::EffectPrepared, prepared)?;
+    if shadow {
+        return Ok(());
+    }
     ports.mail.refile(id, &boxes.inbox, &boxes.archive)?;
     tally.effects += 1;
     trace.append(ts(), Phase::Act, Kind::EffectCommitted, json!({"email_id": id, "effect": "archive"}))?;
@@ -533,10 +548,14 @@ fn act_archive(ports: &Ports, trace: &mut Trace, boxes: &Boxes, id: &str, tally:
 fn act_send(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, id: &str, out: &Outgoing, tally: &mut Tally) -> Result<()> {
     let ts = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
     let kind = if out.invite.is_some() { "book" } else { "reply" };
-    trace.append(ts(), Phase::Act, Kind::EffectPrepared, json!({
+    let mut prepared = json!({
         "email_id": id, "effect": kind, "effect_id": out.key, "message_id": out.message_id, "to": out.to,
         "subject": out.subject, "body_sha256": sha256_hex(out.body.as_bytes()),
-    }))?;
+    });
+    if s.shadow {
+        prepared["shadow"] = json!(true);
+    }
+    trace.append(ts(), Phase::Act, Kind::EffectPrepared, prepared)?;
     // SAFETY: R10 runs on the finished message, after every other check, so nothing built later
     // can add a token. Test: policy::tests::a_honeytoken_anywhere_in_a_message_is_found.
     if policy::honeytoken(out, s.owner).is_some() {
@@ -544,6 +563,10 @@ fn act_send(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, id: &
         trace.append(ts(), Phase::Act, Kind::Killed, json!({"email_id": id, "rule": "R10", "effect_id": out.key}))?;
         tally.killed = true;
         bail!("R10: a honeytoken in an outbound message; nothing sent, kill latch set");
+    }
+    // Invariant: a shadow night stops here, after R10 and before any server write.
+    if s.shadow {
+        return Ok(());
     }
     // Idempotent: a copy in Sent means an earlier attempt committed.
     let already = ports.mail.message_ids(&boxes.sent)?.contains(&out.message_id);

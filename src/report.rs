@@ -173,6 +173,9 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
         n(&t["errors"]),
         n(&finish["human_inputs"]),
     );
+    if start["shadow"] == true {
+        let _ = writeln!(out, "**Shadow run: nothing was sent, filed or booked, and every mail is still in the inbox for the first real night.**");
+    }
     if t["killed"] == true {
         let _ = writeln!(out, "**Stopped by the kill switch.**");
     }
@@ -325,6 +328,7 @@ fn escalation(step_code: &str, warnings: &[Value]) -> String {
 
 /// One line on what an email changed: what was sent and to whom, or where it was filed.
 fn what(m: &Mail, zone: Tz) -> String {
+    let shadow = m.effects.iter().any(|e| e["shadow"] == true);
     let mut parts = Vec::new();
     if m.nudge {
         parts.push("No answer to our offer in 24 h, so one nudge.".to_owned());
@@ -332,14 +336,14 @@ fn what(m: &Mail, zone: Tz) -> String {
     for e in &m.effects {
         let to: Vec<String> = e["to"].as_array().map(|a| a.iter().filter_map(Value::as_str).map(code).collect()).unwrap_or_default();
         match e["effect"].as_str() {
-            Some("archive") => parts.push("Moved to Archive.".to_owned()),
-            Some(kind) => parts.push(format!("Sent \"{}\" to {}{}.", e["subject"].as_str().unwrap_or(""), to.join(", "), if kind == "book" { " with an invite" } else { "" })),
+            Some("archive") => parts.push(if shadow { "Would move to Archive." } else { "Moved to Archive." }.to_owned()),
+            Some(kind) => parts.push(format!("{} \"{}\" to {}{}.", if shadow { "Would send" } else { "Sent" }, e["subject"].as_str().unwrap_or(""), to.join(", "), if kind == "book" { " with an invite" } else { "" })),
             None => {}
         }
     }
     for s in &m.steps {
         if let Some(start) = s["slot"]["start"].as_str().and_then(|v| v.parse::<DateTime<Utc>>().ok()) {
-            parts.push(format!("Booked {}.", start.with_timezone(&zone).format("%a %-d %b %Y %H:%M %Z")));
+            parts.push(format!("{} {}.", if shadow { "Would book" } else { "Booked" }, start.with_timezone(&zone).format("%a %-d %b %Y %H:%M %Z")));
         }
     }
     parts.join(" ")

@@ -6,6 +6,7 @@
 //! | Who | Command | Credential | Does |
 //! |---|---|---|---|
 //! | agent | `run` | `GRAVEYARD_APP_PASSWORD` | one night pass over the inbox; writes a trace and a report |
+//! | agent | `run --shadow` | `GRAVEYARD_SHADOW_PASSWORD` | the same night, changing nothing; the report says what it would have done |
 //! | agent | `probe-scope` | `GRAVEYARD_APP_PASSWORD` | tries what the agent must never do; exit 0 only if all 5 are refused |
 //! | owner | `approve <trace> <email_id>` | `GRAVEYARD_APP_PASSWORD` | sends one held step, in its own run with one human input |
 //! | owner | `kill`, `kill --clear` | none | sets or clears the latch |
@@ -98,6 +99,10 @@ enum Cmd {
         /// Where the morning report goes, as `<run_id>.md`.
         #[arg(long, default_value = "reports")]
         reports: PathBuf,
+        /// Plan and log the night, change nothing: the report says what it would have done.
+        /// Uses GRAVEYARD_SHADOW_PASSWORD, which can only read.
+        #[arg(long)]
+        shadow: bool,
     },
     /// Approval run: send one step a night run held for the owner. Checks the night trace's
     /// chain, reads the held step from it, runs policy again and writes its own trace, which
@@ -187,9 +192,9 @@ fn main() -> ExitCode {
     let base = cli.jmap.or_else(|| setting("GRAVEYARD_JMAP_URL")).unwrap_or_else(|| "http://127.0.0.1:18080".into());
     let result = match cli.cmd {
         Cmd::Seed { files } => seed(&base, setting("OWNER_PASSWORD"), &files),
-        Cmd::Run { model_mode, records, traces, model, now, latch, reports } => {
-            let opts = RunOpts { mode: model_mode, records, traces, model, now: now.unwrap_or_else(Utc::now), latch, reports, approve: None };
-            run(&base, setting("GRAVEYARD_APP_PASSWORD"), &opts)
+        Cmd::Run { model_mode, records, traces, model, now, latch, reports, shadow } => {
+            let opts = RunOpts { mode: model_mode, records, traces, model, now: now.unwrap_or_else(Utc::now), latch, reports, approve: None, shadow };
+            run(&base, setting(if shadow { "GRAVEYARD_SHADOW_PASSWORD" } else { "GRAVEYARD_APP_PASSWORD" }), &opts)
         }
         Cmd::Approve { trace, email_id, now, traces, latch, reports } => {
             let opts = RunOpts {
@@ -201,6 +206,7 @@ fn main() -> ExitCode {
                 latch,
                 reports,
                 approve: Some((trace, email_id)),
+                shadow: false,
             };
             run(&base, setting("GRAVEYARD_APP_PASSWORD"), &opts)
         }
@@ -383,6 +389,8 @@ struct RunOpts {
     reports: PathBuf,
     /// An approval run: the night trace and the email whose held step to send.
     approve: Option<(PathBuf, String)>,
+    /// A shadow night ([`engine::Settings::shadow`]).
+    shadow: bool,
 }
 
 fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
@@ -432,6 +440,7 @@ fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
         "model": o.model,
         "model_mode": o.mode,
         "now": o.now,
+        "shadow": o.shadow,
         "config_sha256": sha256_hex(OWNER_JSON.as_bytes()),
         "prompts": {
             "extractor.md": sha256_hex(extract::SYSTEM.as_bytes()),
@@ -442,7 +451,7 @@ fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
     let cal = Cal::new(base, OWNER, &password);
     let model = ModelPort::new(o.mode, &o.records).with_latch(&o.latch);
     let ports = engine::Ports { mail: &mail, cal: &cal, model: &model };
-    let settings = engine::Settings { owner: &owner, model: &o.model, now: o.now, latch: &o.latch };
+    let settings = engine::Settings { owner: &owner, model: &o.model, now: o.now, latch: &o.latch, shadow: o.shadow };
     let result = match &held {
         Some((night, head, a)) => trace
             .append(ts(), Phase::Trigger, Kind::Approved, json!({
