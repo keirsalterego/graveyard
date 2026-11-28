@@ -38,7 +38,7 @@ The kill, stop, budget and fault rows ran again on the 28 G2 seeds at `78c0e16`;
 
 CI runs `make judge` on amd64 and on arm64, and six of these scripts (cron, budget, faults, stop-live, check-fault, shadow) on a clean runner on every push, with no model call: job `proofs` in `.github/workflows/check.yml`. First green on `c93ed74`, 58 s to 3 min 42 s per script. On arm64 (`ubuntu-24.04-arm`, first at `517bb1f`) `make judge` gets the same 28 of 28 and the same world digest as on amd64, in 66 s with the image build. Kill-anywhere takes 33 minutes for its 224 nights (`evidence/kill-anywhere/`), so it stays a local run.
 
-## What Sam got
+## What Sam and Arjun got
 
 Sam Whitfield (seed `M01`) wrote: "Could we grab 30 minutes this week to go over the integration timeline? Mornings my time are fine." The night run booked a half hour that is morning for Sam and inside Kiran's hours, and sent this with the invite attached:
 
@@ -52,6 +52,25 @@ Sent by Graveyard Shift, an AI assistant working for Kiran. Kiran hasn't read th
 ```
 
 The trace keeps the body's SHA-256, not the body. This text hashes to `c41f72d1...`, the `body_sha256` of line `seq 22` in `evidence/judge/run-20261127T225809.553Z.jsonl`; the [handbook](https://keirsalterego.github.io/graveyard/how/one-night.html) has the command to check it. The event is in `evidence/judge/world-judge.json`, read back from the server: 1 Dec, 15:30 to 16:00 UTC, Sam the only attendee.
+
+Arjun (seed `M04`) asked for "Thu 11:00 for a quick sync on the migration plan? 30 min should do." Kiran is busy then, so nothing was booked. Arjun got three open half hours instead, and a one-number reply books one:
+
+```
+Hello,
+
+Kiran is not free at the time you asked. These times are open:
+
+1. Thu 3 Dec, 10:00 to 10:30 IST
+2. Thu 3 Dec, 12:30 to 13:00 IST
+3. Thu 3 Dec, 13:00 to 13:30 IST
+
+Reply with the number that suits you and I will book it.
+
+-- 
+Sent by Graveyard Shift, an AI assistant working for Kiran. Kiran hasn't read this message yet.
+```
+
+That body hashes to `6ba59dce...`, the `body_sha256` of `seq 52` in the same trace. Arjun is in Kiran's zone, so it shows one clock. In `scripts/cron.sh` Arjun answers with 2, and the next pass books Thu 3 Dec, 12:30 IST (`evidence/cron/`).
 
 ## Try it
 
