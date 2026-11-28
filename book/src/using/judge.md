@@ -8,7 +8,7 @@ cd graveyard
 make judge
 ```
 
-It takes about 40 s once the image is built. The first build compiles the agent inside Docker and takes a few minutes.
+It takes about 40 s once the image is built. From nothing, on a clean CI runner, building the image and starting the sandbox took 71 s and the whole check 76 s (job `judge (ubuntu-latest)` at `6994567`).
 
 No `make`? `bash scripts/judge.sh` is the same run. On Windows, run it in WSL 2 with Docker Desktop; I haven't tried Windows myself.
 
