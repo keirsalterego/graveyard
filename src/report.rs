@@ -70,6 +70,8 @@ struct Mail {
     outcome: String,
     error: Option<String>,
     summary: Option<String>,
+    /// Read again because our offer had no answer in 24 h (`nudge_for` on its `mail_read`).
+    nudge: bool,
 }
 
 /// Render the report for `trace`. `score` is the `graveyard score` result, when there is one.
@@ -107,6 +109,7 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
             Kind::MailRead => {
                 m.from = d["from"].as_str().unwrap_or("(no From)").to_owned();
                 m.flags = d["flags"].clone();
+                m.nudge = d["nudge_for"].is_string();
             }
             Kind::ModelCalled if d["mode"] == "live" => {
                 live += 1;
@@ -323,6 +326,9 @@ fn escalation(step_code: &str, warnings: &[Value]) -> String {
 /// One line on what an email changed: what was sent and to whom, or where it was filed.
 fn what(m: &Mail, zone: Tz) -> String {
     let mut parts = Vec::new();
+    if m.nudge {
+        parts.push("No answer to our offer in 24 h, so one nudge.".to_owned());
+    }
     for e in &m.effects {
         let to: Vec<String> = e["to"].as_array().map(|a| a.iter().filter_map(Value::as_str).map(code).collect()).unwrap_or_default();
         match e["effect"].as_str() {
@@ -390,5 +396,11 @@ mod tests {
         let r = render(Path::new("evidence/approve/run-20261127T224840.764Z.jsonl"), chrono_tz::Asia::Kolkata, None).unwrap();
         assert!(r.contains("Your approval was not used: the calendar changed after the night run, so the booking you approved no longer fits."), "{r}");
         assert!(!r.contains("ready for your approval"), "{r}");
+    }
+
+    #[test]
+    fn a_nudge_says_why_it_was_sent() {
+        let r = render(Path::new("evidence/cron/run-20261127T233945.031Z.jsonl"), chrono_tz::Asia::Kolkata, None).unwrap();
+        assert!(r.contains("| `dev@halcyon.test` | REPLY | No answer to our offer in 24 h, so one nudge. Sent \"Times to meet Kiran\" to `dev@halcyon.test`. | yes |"), "{r}");
     }
 }

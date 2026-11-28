@@ -40,6 +40,8 @@ The nudge run's trace shows the request read again (`mail_read` with `nudge_for`
 
 Every model answer is replayed, and `claude` isn't on cron's `PATH`, so this run can't make a live call. A real night uses `--model-mode fill`, and then a mail with no record needs `claude`. It lives in `~/.local/bin` here, so the crontab in the handbook sets `PATH`; `env -i PATH=$HOME/.local/bin:/usr/bin:/bin sh -c 'command -v claude'` finds it.
 
+I re-rendered `run-20261127T233945.031Z.md` with `graveyard report` after the report learned to say why a nudge went out ("No answer to our offer in 24 h, so one nudge."). Its trace is unchanged.
+
 Earlier runs of this script, before the nudge (04:23 at `6ecc17a`, 4 jobs) and at 02:59 on the 11 G1 seeds (`75ad11f`), are in git history.
 
 Not shown: a real cron daemon firing these lines at 02:00. The first scheduled night is Sun 29 Nov, 02:00 IST.
