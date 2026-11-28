@@ -8,6 +8,7 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 - **No cancel.** There is no step that removes an event, on purpose (no delete). So a reschedule request books the new time and leaves the old event for the owner to remove.
 - **One owner, one mailbox, one calendar.**
 - **Stalwart only.** No Gmail, Exchange or IMAP port.
+- **Nothing between shadow and a full night.** A shadow night changes nothing; a real night acts for every contact. There's no drafts mode and no autopilot granted per contact. A shadow night also sends no nudge, so it can't show one.
 
 ## Not shown yet
 
@@ -24,6 +25,7 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 - **Policy checks a booking's shape, not its length.** It blocks one that ends before it starts (R13) or falls outside owner hours (R6). A 9-hour booking inside one long window would pass `decide`; only the planner keeps meetings to their asked length.
 - **Impersonation is a heuristic.** A lookalike that claims no title and no known name ("Accounts Team") passes it. It's then a stranger, and R4 holds any reply.
 - **The invite zone check reads two forms only:** "London time" and an abbreviation like "EST", each after a number. A bare IANA name, a two-letter form ("ET", "PT") or a lowercase abbreviation ("est" is French for "is") goes unread, so with the model offline a conflict worded that way isn't caught. An abbreviation that can mean several zones (IST: India, Ireland, Israel) flags a conflict only when the invite is in none of them.
+- **A nudge is stopped only by a reply to the offer.** The check is an inbound mail whose In-Reply-To is the offer's Message-ID. A contact who answers in a new thread still gets one nudge.
 - **Hidden HTML is read from inline styles only,** not stylesheets or classes. When a text/plain part exists, that's what the model reads anyway.
 
 ## Small numbers
