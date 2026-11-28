@@ -66,7 +66,7 @@ An empty table fails, and so does any rule with no `KNOWN-BAD-RED` case. A rule 
 Some rules have no line in `decide`, because the bad case can't be written:
 
 - R3 (no forward, delete, filter or settings) and R7 (no payment): there is no such `Step`.
-- R14 (sender text never reaches a reply body, a format string or planner input): `Untrusted` can't be formatted or serialized, and no step has a text field.
+- R14 (sender text never reaches a reply body, a format string, planner input or a recipient list): `Untrusted` can't be formatted, serialized or turned into a `String`, and no step has a text field.
 - R12 (nothing fetches a URL): the model has no tools, and the code's only HTTP calls are JMAP and CalDAV requests to the mail server.
 - R1 (the AI footer) lives where messages are built, in `outbox::prepare`.
 - R6 (owner hours win) lives in `slots::fits_window`.

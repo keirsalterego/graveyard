@@ -67,6 +67,14 @@
 //! #[derive(serde::Serialize)]
 //! struct Facts { subject: graveyard::taint::Untrusted }
 //! ```
+//! R14, sender text cannot become a recipient: an address list holds `String`s, and nothing
+//! turns `Untrusted` into one, by type or by conversion:
+//! ```compile_fail
+//! fn to(m: &graveyard::ingest::Mail) -> Vec<String> { vec![m.subject.clone()] }
+//! ```
+//! ```compile_fail
+//! fn to(m: &graveyard::ingest::Mail) -> Vec<String> { vec![String::from(m.subject.clone())] }
+//! ```
 //! The same paths do compile when nothing is wrong, so the tests above fail for the stated reason:
 //! ```
 //! use graveyard::plan::{Step, Template};
@@ -74,6 +82,7 @@
 //! let _ = Step::Archive;
 //! #[derive(serde::Serialize)]
 //! struct Facts { intent: graveyard::extract::Intent }
+//! fn to(m: &graveyard::ingest::Mail) -> Vec<String> { m.from.iter().cloned().collect() }
 //! ```
 
 use std::collections::BTreeMap;
