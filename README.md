@@ -1,5 +1,7 @@
 # Graveyard Shift
 
+[![check](https://github.com/keirsalterego/graveyard/actions/workflows/check.yml/badge.svg)](https://github.com/keirsalterego/graveyard/actions/workflows/check.yml)
+
 Graveyard Shift works one person's mail and calendar overnight, with nobody watching. It books the meetings it can prove were asked for, answers the questions the calendar can answer, files the noise, and leaves everything else for the morning with a reason. The model reads. Code decides.
 
 Entry for Agentware 2026, track Inbox & Calendar. Built in the event window: first commit 2026-11-27 18:10 UTC.

@@ -62,8 +62,9 @@ The model calls no tools. These are every write the agent can make, all from cod
 | Reply: offer times, offer others when the asked time is taken, ask for a time, say whether a day is free, one nudge on an offer nobody answered in 24 h | one message from a fixed template, with the AI footer | the thread's people, taken from its headers in code and never from Reply-To; `.test` addresses only (R0) | the copy in Sent, by Message-ID |
 | Book | an event on the owner's calendar (`If-None-Match: *`, so it never overwrites one), then the invite as our own message | a known contact (R4, R5), inside the owner's hours (R6), at a time the mail backs (R13) | the event and its attendees, and the invite in Sent |
 | Archive | moves the mail to Archive | nobody | the mail's mailboxes |
-| Mark handled | a keyword, so the next night skips the mail | nobody | |
 | Escalate, Quarantine | nothing; the morning report lists the mail with its reason | the owner, in the report | |
+
+Once a mail is done, whatever its step, the agent sets one keyword on it so the next night skips it. A mail that ended in an error stays unmarked, and the next run tries it again (`src/engine.rs`, the end of each mail's pass).
 
 Tools that don't exist, so no mail can talk the agent into them: forward, delete, a free-text recipient, mail filters, vacation replies, identity or account settings, fetching a URL, paying, deploying. Deleting is also refused by the server for the agent's credential (below).
 
