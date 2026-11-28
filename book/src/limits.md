@@ -32,7 +32,7 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 
 - **28 seeds.** The scores here are on my own seeds, with expected outcomes I wrote, plus 4 trap pack files from the organizers. I picked the seeds to cover paths the code already had. That's enough to show each path works. It isn't enough to quote an accuracy rate.
 - **All seeds are in English.** I haven't tested other languages.
-- **One model.** Only `claude-haiku-5-5` as the extractor has been run. I haven't compared models.
+- **One model for a whole night.** Only `claude-haiku-5-5` has read all 28 seeds. `claude-sonnet-5-5` read 3 and passed all 3, then the $0.05 cap stopped the night: it costs about 16 times as much a mail. So the cap is sized for Haiku, and a Sonnet night needs a higher one (`evidence/model-table/`).
 
 ## By design
 

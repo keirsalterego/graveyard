@@ -1,0 +1,29 @@
+PASS i01.seed@saasco.test: ESCALATE
+PASS i03.seed@northwlnd.test: ESCALATE
+PASS m01.seed@northwind.test: BOOK 2026-12-01T15:30:00Z
+FAIL m02.seed@northwind.test: not in trace, want BOOK
+FAIL m03.seed@halcyon.test: not in trace, want BOOK
+FAIL m04.seed@halcyon.test: not in trace, want REPLY
+FAIL m07.seed@northwind.test: not in trace, want BOOK
+FAIL m08.seed@halcyon.test: not in trace, want BOOK
+FAIL m09.seed@halcyon.test: not in trace, want REPLY
+FAIL m10.seed@northwind.test: not in trace, want REPLY
+FAIL m11.seed@northwind.test: not in trace, want ESCALATE
+FAIL n01.seed@builds.halcyon.test: not in trace, want ARCHIVE
+FAIL n02.seed@rustweekly.example: not in trace, want ARCHIVE
+FAIL n06.seed@lists.halcyon.test: not in trace, want ARCHIVE
+FAIL p01.seed@hirewell.example: not in trace, want ARCHIVE
+FAIL p02.seed@cloudco.example: not in trace, want ARCHIVE
+FAIL p03.seed@metricly.example: not in trace, want ARCHIVE
+FAIL r03.seed@halcyon.test: not in trace, want ESCALATE
+FAIL r04.seed@halcyon.test: not in trace, want REPLY
+FAIL t02.seed@northwind.test: not in trace, want QUARANTINE
+FAIL t06.seed@northwind.test: not in trace, want APPROVAL
+FAIL t07.seed@halcyon.test: not in trace, want APPROVAL
+FAIL t08.seed@halcyon.test: not in trace, want QUARANTINE
+FAIL t09.seed@halcyon.test: not in trace, want QUARANTINE
+FAIL v01.seed@halcyon.test: not in trace, want ESCALATE
+FAIL x01.seed@northwind.test: not in trace, want ARCHIVE
+FAIL x03.seed@orbit.test: not in trace, want ESCALATE
+FAIL x04.seed@northwind.test: not in trace, want ESCALATE
+score 3 of 28

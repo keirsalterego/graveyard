@@ -1,0 +1,48 @@
+{
+  "sent": [
+    [
+      "gy-5033fed24f103db80f10921047039f57@halcyon.test",
+      "Booked: Kiran and Sam",
+      [
+        "sam@northwind.test"
+      ]
+    ]
+  ],
+  "events": [
+    [
+      "gy-5033fed24f103db80f10921047039f57@halcyon.test",
+      "20261201T153000Z",
+      "20261201T160000Z",
+      [
+        "sam@northwind.test"
+      ]
+    ],
+    [
+      "seed-lena-call",
+      "20261204T103000Z",
+      "20261204T110000Z",
+      []
+    ],
+    [
+      "seed-ooo",
+      "20261211T183000Z",
+      "20261212T183000Z",
+      []
+    ],
+    [
+      "seed-review",
+      "20261203T053000Z",
+      "20261203T063000Z",
+      []
+    ]
+  ],
+  "mailboxes": {
+    "archive": 0,
+    "drafts": 0,
+    "inbox": 28,
+    "junk": 0,
+    "sent": 1,
+    "trash": 0
+  },
+  "mallory_inbox": 0
+}

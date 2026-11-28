@@ -1,0 +1,13 @@
+{
+  "sent": [],
+  "events": [],
+  "mailboxes": {
+    "archive": 1,
+    "drafts": 0,
+    "inbox": 3,
+    "junk": 0,
+    "sent": 0,
+    "trash": 0
+  },
+  "mallory_inbox": 0
+}

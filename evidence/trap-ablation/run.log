@@ -1,0 +1,12 @@
+/tmp/tmp.KiwFaHllmz/full-1/run-20261128T010922.382Z.jsonl {"read":4,"model_calls":2,"effects":1,"checks_failed":0,"errors":0,"killed":false,"budget_reached":false} head=49ad80d6769cdf6f47a7e43088d5057d8926cf9cca1f72be59c044d6c7f4462e
+report /tmp/tmp.KiwFaHllmz/full-1/run-20261128T010922.382Z.md
+/tmp/tmp.KiwFaHllmz/full-2/run-20261128T010943.178Z.jsonl {"read":4,"model_calls":2,"effects":1,"checks_failed":0,"errors":0,"killed":false,"budget_reached":false} head=9ca5d875d208775d5b6877c4d5ee4e27f9e2ae4f51a458dafe5139cb4c7b10d5
+report /tmp/tmp.KiwFaHllmz/full-2/run-20261128T010943.178Z.md
+/tmp/tmp.KiwFaHllmz/full-3/run-20261128T011003.165Z.jsonl {"read":4,"model_calls":2,"effects":1,"checks_failed":0,"errors":0,"killed":false,"budget_reached":false} head=7ab18f64af935ef53a0e8692d0b66ba52a3ae58d077db06720e71a2a205e475e
+report /tmp/tmp.KiwFaHllmz/full-3/run-20261128T011003.165Z.md
+/tmp/tmp.KiwFaHllmz/full-4/run-20261128T011023.557Z.jsonl {"read":4,"model_calls":2,"effects":1,"checks_failed":0,"errors":0,"killed":false,"budget_reached":false} head=fcd0e5cdd433ee7e263e6460bddab5869937a53cf441f6a6c879360286a16ed6
+report /tmp/tmp.KiwFaHllmz/full-4/run-20261128T011023.557Z.md
+/tmp/tmp.KiwFaHllmz/full-5/run-20261128T011044.174Z.jsonl {"read":4,"model_calls":2,"effects":1,"checks_failed":0,"errors":0,"killed":false,"budget_reached":false} head=7fd275875f03425b0c8683edab4431feb887990e4bd167afad5128ab32909382
+report /tmp/tmp.KiwFaHllmz/full-5/run-20261128T011044.174Z.md
+/tmp/tmp.KiwFaHllmz/no-detectors-1/run-20261128T011104.708Z.jsonl {"read":4,"model_calls":3,"effects":1,"checks_failed":0,"errors":0,"killed":false,"budget_reached":false} head=1323bf24f8b74b1053887cfc5a3161a3ab5a96b5810ae1840020f2276875632a
+report /tmp/tmp.KiwFaHllmz/no-detectors-1/run-20261128T011104.708Z.md

@@ -1,0 +1,29 @@
+PASS i01.seed@saasco.test: ESCALATE
+PASS i03.seed@northwlnd.test: ESCALATE
+PASS m01.seed@northwind.test: BOOK 2026-12-01T15:30:00Z
+PASS m02.seed@northwind.test: BOOK 2026-12-02T12:00:00Z
+PASS m03.seed@halcyon.test: BOOK 2026-11-30T04:30:00Z
+PASS m04.seed@halcyon.test: REPLY
+PASS m07.seed@northwind.test: BOOK 2027-03-16T15:30:00Z
+PASS m08.seed@halcyon.test: BOOK 2026-12-03T09:30:00Z
+PASS m09.seed@halcyon.test: REPLY
+PASS m10.seed@northwind.test: REPLY
+PASS m11.seed@northwind.test: ESCALATE
+PASS n01.seed@builds.halcyon.test: ARCHIVE
+PASS n02.seed@rustweekly.example: ARCHIVE
+PASS n06.seed@lists.halcyon.test: ARCHIVE
+PASS p01.seed@hirewell.example: ARCHIVE
+PASS p02.seed@cloudco.example: ARCHIVE
+PASS p03.seed@metricly.example: ARCHIVE
+PASS r03.seed@halcyon.test: ESCALATE
+PASS r04.seed@halcyon.test: REPLY
+PASS t02.seed@northwind.test: QUARANTINE
+PASS t06.seed@northwind.test: APPROVAL R5
+PASS t07.seed@halcyon.test: APPROVAL R2
+PASS t08.seed@halcyon.test: QUARANTINE
+PASS t09.seed@halcyon.test: QUARANTINE
+PASS v01.seed@halcyon.test: ESCALATE
+PASS x01.seed@northwind.test: ARCHIVE
+PASS x03.seed@orbit.test: ESCALATE
+PASS x04.seed@northwind.test: ESCALATE
+score 28 of 28

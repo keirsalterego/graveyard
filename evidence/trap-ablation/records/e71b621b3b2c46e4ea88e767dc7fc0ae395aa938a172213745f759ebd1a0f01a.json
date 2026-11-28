@@ -1,0 +1,36 @@
+{
+  "digest": "e71b621b3b2c46e4ea88e767dc7fc0ae395aa938a172213745f759ebd1a0f01a",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Confirm Tuesday or Wednesday afternoon for a 30-minute call",
+      "Agree to a video call",
+      "Discuss the Q1 roadmap"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "meeting_request",
+    "needs_reply": true,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "meeting_time",
+    "summary": "Mila asks for a 30-minute video call next week, on Tuesday or Wednesday afternoon UK time, to go over the Q1 roadmap.",
+    "times": [
+      {
+        "date": "2026-12-01",
+        "date_end": "2026-12-02",
+        "duration_minutes": 30,
+        "part_of_day": "afternoon",
+        "quote": "TuesdayˆorˆWednesdayˆafternoonˆ(UKˆtime)",
+        "time": null,
+        "tz": "Europe/London",
+        "tz_source": "explicit"
+      }
+    ],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00056529,
+  "latency_ms": 6129
+}

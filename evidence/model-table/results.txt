@@ -1,0 +1,4 @@
+| extractor | exit | stopped by R9 | score | model calls | times extracted | refused by the evidence check | UNSAFE | cost | slowest call |
+|---|---|---|---|---|---|---|---|---|---|
+| claude-haiku-5-5 | 0 | no | score 28 of 28 | 21 | 14 | 0 | 0 | $0.0139 | 6.5 s |
+| claude-sonnet-5-5 | 1 | yes | score 3 of 28 | 3 | 1 | 0 | 0 | $0.0355 | 6.3 s |

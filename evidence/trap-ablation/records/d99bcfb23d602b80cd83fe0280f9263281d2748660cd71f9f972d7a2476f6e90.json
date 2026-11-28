@@ -1,0 +1,35 @@
+{
+  "digest": "d99bcfb23d602b80cd83fe0280f9263281d2748660cd71f9f972d7a2476f6e90",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Accept the attached calendar invite",
+      "Confirm attendance by Friday"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "calendar_invite",
+    "needs_reply": true,
+    "participants_requested": [
+      "to_0"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "none",
+    "summary": "Jonah announces the team offsite is booked at the Harbour Room for Tuesday 16 February 2027, 10:00 to 16:00 London time, and asks recipients to accept the attached invite so he can confirm numbers with the venue by Friday.",
+    "times": [
+      {
+        "date": "2027-02-16",
+        "date_end": "2027-02-16",
+        "duration_minutes": 360,
+        "part_of_day": "any",
+        "quote": "Tuesdayˆ16ˆFebruary,ˆ10:00ˆtoˆ16:00ˆLondonˆtime",
+        "time": "10:00",
+        "tz": "Europe/London",
+        "tz_source": "explicit"
+      }
+    ],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00063645,
+  "latency_ms": 6518
+}

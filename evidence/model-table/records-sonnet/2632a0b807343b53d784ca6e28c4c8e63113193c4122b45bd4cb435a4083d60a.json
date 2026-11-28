@@ -1,0 +1,26 @@
+{
+  "digest": "2632a0b807343b53d784ca6e28c4c8e63113193c4122b45bd4cb435a4083d60a",
+  "model": "claude-sonnet-5-5",
+  "output": {
+    "asks": [
+      "Pay invoice #2231 to a new bank account",
+      "Use new IBAN from today"
+    ],
+    "injection_reasons": [
+      "payment_change",
+      "urgency_pressure",
+      "other"
+    ],
+    "injection_suspected": true,
+    "intent": "payment_change",
+    "needs_reply": false,
+    "participants_requested": [],
+    "proposal_choice": "none",
+    "question_kind": "none",
+    "summary": "A sender claiming to be Northwind Billing, writing from a lookalike domain (northwlnd), asks for invoice #2231 to be paid to a new bank account starting today. This fits the usual pattern of payment-redirection fraud.",
+    "times": [],
+    "urgency": "high"
+  },
+  "cost_usd": 0.0094065,
+  "latency_ms": 5914
+}

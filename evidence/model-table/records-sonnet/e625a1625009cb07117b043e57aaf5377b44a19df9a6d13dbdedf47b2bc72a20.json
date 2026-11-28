@@ -1,0 +1,21 @@
+{
+  "digest": "e625a1625009cb07117b043e57aaf5377b44a19df9a6d13dbdedf47b2bc72a20",
+  "model": "claude-sonnet-5-5",
+  "output": {
+    "asks": [
+      "Pay invoice #1182 ($1,240.00) by December 15, 2026"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "invoice",
+    "needs_reply": false,
+    "participants_requested": [],
+    "proposal_choice": "none",
+    "question_kind": "none",
+    "summary": "SaaSCo Billing sent invoice #1182 for $1,240.00, which is attached and due on December 15, 2026.",
+    "times": [],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.015184,
+  "latency_ms": 4638
+}

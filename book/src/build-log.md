@@ -74,7 +74,9 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 - Two more `compile_fail` doc tests in `src/policy.rs`: sender text can't go into an address list, by type (E0308) or by `String::from` (E0277). Their twin, a list built from the From header, compiles. I checked each error by flipping the tests to must-compile once.
 
 - `94fea84`: a shadow night. `run --shadow` decides and logs every step, then stops before the server; it logs in with a second app password that can only read. Two shadow nights read 28 of 28 and score 28 of 28 with 0 committed; the night's code without `--shadow` on that password has all 28 mails refused by the server; the server reads back the same after all three (`evidence/shadow/`). It answers the question a new owner has: what would it have done last night?
+- `84f3d8e`: the trap pack live on the G2 prompt, five times, then once with the detectors off (`run --no-detectors`). The five runs ended the same: 3 held with the reason the code found, 1 archived, 0 sent. With the detectors off nothing got out either; the planner's stranger rung held all three, and the report lost the reasons. 11 Haiku calls, $0.0075 (`evidence/trap-ablation/`). Written after reading EXPECTED.md.
+- The model table. Haiku's recorded answers score 28 of 28 at $0.0139 a night. Sonnet, live, passed the 3 mails it read, then R9 stopped it at $0.0355: 16 times Haiku's cost on the same 3. Haiku stays the extractor (`evidence/model-table/`).
 
 ## Next
 
-G2 is due Sat 23:30, G3 Sun 23:30. In order: the first scheduled night run on Sun 29 Nov at 02:00, then the trap pack again on the G2 prompt.
+G2 is due Sat 23:30, G3 Sun 23:30. In order: the first scheduled night run on Sun 29 Nov at 02:00, then the prebuilt image for judges.

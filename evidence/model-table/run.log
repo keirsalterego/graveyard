@@ -1,0 +1,5 @@
+/tmp/tmp.7MzO9aOiQe/claude-haiku-5-5/run-20261128T011243.223Z.jsonl {"read":28,"model_calls":21,"effects":16,"checks_failed":0,"errors":0,"killed":false,"budget_reached":false} head=8e2cc579a54be0c519d56227c2d70cfac31d5c9349638de0ea9ab63bbc5e0c16
+report /tmp/tmp.7MzO9aOiQe/claude-haiku-5-5/run-20261128T011243.223Z.md
+/tmp/tmp.7MzO9aOiQe/claude-sonnet-5-5/run-20261128T011251.924Z.jsonl {"read":3,"model_calls":3,"effects":1,"checks_failed":0,"errors":0,"killed":false,"budget_reached":true} head=70a2a4cf6d0133f98c0ea4d6e19238367b75420e5014bf09a318a020f00bc9af
+report /tmp/tmp.7MzO9aOiQe/claude-sonnet-5-5/run-20261128T011251.924Z.md
+graveyard: stopped at the R9 budget ($0.05 per run); the rest of the inbox waits for the next run
