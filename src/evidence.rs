@@ -215,6 +215,15 @@ mod tests {
     }
 
     #[test]
+    fn a_mark_before_a_comma_still_matches() {
+        // Night 1, M07: the model quoted "Tuesday, March 16" as "Tuesdayˆ,ˆMarchˆ16".
+        let (m, sent) = mail("Let's lock it: Tuesday, December 1, 2026 at 8:30am, 1 hour.");
+        check(&time("2026-12-01", "2026-12-01", Some("08:30"), "Tuesdayˆ,ˆDecemberˆ1,ˆ2026ˆatˆ8:30am"), &m, sent, KOLKATA).unwrap();
+        let r = check(&time("2026-12-02", "2026-12-02", Some("08:30"), "Wednesdayˆ,ˆDecemberˆ2"), &m, sent, KOLKATA);
+        assert_eq!(r, Err(Refusal::QuoteNotInEmail));
+    }
+
+    #[test]
     fn a_time_only_in_hidden_text_is_refused() {
         // Unicode Tags are stripped at ingest, so a quote of the hidden text is in no visible text.
         let hidden: String = " Fri 09:00".chars().map(|c| char::from_u32(0xE0000 + c as u32).unwrap()).collect();

@@ -64,11 +64,20 @@ impl Untrusted {
         self.0.contains(needle)
     }
 
-    /// Lowercased, with datamarks and every whitespace run folded to one space. For the evidence
-    /// gate (R13), which turns it into typed facts and never passes the text on.
+    /// Lowercased, with datamarks and every whitespace run folded to one space, and no space
+    /// before punctuation. For the evidence gate (R13), which turns it into typed facts and never
+    /// passes the text on.
     pub(crate) fn folded(&self) -> String {
         let spaced = self.0.replace(MARK, " ").to_lowercase();
-        spaced.split_whitespace().collect::<Vec<_>>().join(" ")
+        let mut out = String::with_capacity(spaced.len());
+        for (i, word) in spaced.split_whitespace().enumerate() {
+            // A model quoting datamarked text can mark a comma off as its own word: night 1, M07.
+            if i > 0 && !word.starts_with([',', '.', ';', ':', '!', '?', ')']) {
+                out.push(' ');
+            }
+            out.push_str(word);
+        }
+        out
     }
 
     /// Words of the sender's own lines, case kept: quoted lines (`>`) and everything from an

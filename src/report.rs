@@ -164,6 +164,8 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
         if n(&t["read"]) == 1 { "" } else { "s" },
         n(&t["model_calls"]),
         match live {
+            // Two calls killed at the time limit leave no `model_called` (night 1, 03:30).
+            _ if n(&t["model_calls"]) == 0 => "nothing spent".to_owned(),
             0 => format!("all answered from records; ${recorded:.4} when recorded, nothing spent now"),
             l if f64::from(l) == t["model_calls"].as_f64().unwrap_or(0.0) => format!("all live, ${cost:.4}"),
             l => format!("{l} live for ${cost:.4}, the rest from records"),
@@ -400,6 +402,12 @@ mod tests {
         let r = render(Path::new("evidence/approve/run-20261127T224840.764Z.jsonl"), chrono_tz::Asia::Kolkata, None).unwrap();
         assert!(r.contains("Your approval was not used: the calendar changed after the night run, so the booking you approved no longer fits."), "{r}");
         assert!(!r.contains("ready for your approval"), "{r}");
+    }
+
+    #[test]
+    fn a_run_whose_calls_all_failed_claims_no_records() {
+        let r = render(Path::new("evidence/night1/run-20261128T220001.257Z.jsonl"), chrono_tz::Asia::Kolkata, None).unwrap();
+        assert!(r.contains("Read 2 emails. 0 model calls (nothing spent), 0 effects, 0 failed checks, 2 errors."), "{r}");
     }
 
     #[test]
