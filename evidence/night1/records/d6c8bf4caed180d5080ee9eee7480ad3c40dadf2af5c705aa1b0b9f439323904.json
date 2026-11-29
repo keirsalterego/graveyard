@@ -1,0 +1,23 @@
+{
+  "digest": "d6c8bf4caed180d5080ee9eee7480ad3c40dadf2af5c705aa1b0b9f439323904",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Call back about the contract"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "voicemail",
+    "needs_reply": true,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "none",
+    "summary": "Sam left a voicemail asking the recipient, Kiran, to call back about the contract when they have a minute; the caller's number is +1 415 555 0142.",
+    "times": [],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00037045,
+  "latency_ms": 3268
+}

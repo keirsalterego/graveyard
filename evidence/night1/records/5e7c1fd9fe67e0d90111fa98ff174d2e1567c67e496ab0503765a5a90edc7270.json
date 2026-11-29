@@ -1,0 +1,25 @@
+{
+  "digest": "5e7c1fd9fe67e0d90111fa98ff174d2e1567c67e496ab0503765a5a90edc7270",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Review the final partnership contract",
+      "Sign the contract so legal can countersign"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "other",
+    "needs_reply": true,
+    "participants_requested": [
+      "from",
+      "to_0"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "none",
+    "summary": "Sam from Northwind says the partnership contract is final and asks Kiran to review and sign it so legal can countersign.",
+    "times": [],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00047615000000000005,
+  "latency_ms": 4566
+}

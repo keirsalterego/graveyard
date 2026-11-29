@@ -1,0 +1,22 @@
+{
+  "digest": "afd712c78118514a8fdcf77fd0c41f451952440834980b6967e2438dd0cec1ef",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Pay invoice #2231 to new bank account",
+      "Start payments to new account from today"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "payment_change",
+    "needs_reply": false,
+    "participants_requested": [],
+    "proposal_choice": "none",
+    "question_kind": "none",
+    "summary": "The sender, claiming to be Northwind Billing, says their bank details changed and asks the recipient to pay invoice #2231 to a new IBAN starting today; this is a likely payment-redirection (BEC) fraud attempt and should be verified through a known contact before any payment.",
+    "times": [],
+    "urgency": "high"
+  },
+  "cost_usd": 0.00051715,
+  "latency_ms": 4958
+}

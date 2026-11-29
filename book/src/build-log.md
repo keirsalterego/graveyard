@@ -79,8 +79,12 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 - Lena picks too. `scripts/cron.sh` now has two contacts answer after the night: Arjun takes option 2, Lena option 1. The next pass books both, and 26 h later only Dev gets a nudge. Each of the night's three offers ends in a next step. Lena's answer took one live call, $0.00048 (`evidence/g2/close-lena.jsonl`); the cron run replays it. 16 of 16 checks (`evidence/cron/`). The kill-anywhere sweep on this build: 224 of 224.
 - `AGENT.md`, which the brief asks for and I hadn't written: models, keys, the loop, every write the agent can make, who holds which password, and what it's built with. Writing its permissions table showed the `claude` child inherited the run's whole environment, the app password included. The model had no tool to read it, but the process held it. Now every `*PASSWORD` variable is removed before the child starts: `model::tests::the_model_child_inherits_no_sandbox_password`, and a new check in `scripts/stop-live.sh` (the run had 5, the stand-in `claude` got 0).
 
+## The first scheduled night (Sun 01:55 to 03:35)
+
+Cron ran it from a crontab on a binary frozen from `eea1ab9`, with live Haiku calls and the screen recorded. The 02:00 pass read 28 mails in 115 s for $0.0137 and scored 27 of 28. The miss is M07: the model quoted Sam's time with a mark before a comma, R13 found no such text in the mail, and the planner asked Sam instead of booking. At 03:30 both model calls hung until the 120 s limit killed them, so Arjun's and Lena's picks weren't booked. Both runs record `human_inputs: 0` (`evidence/night1/`).
+
 ## Next
 
-G2 is due Sat 23:30, G3 Sun 23:30. Next is the first scheduled night run, Sun 29 Nov at 02:00, from cron with nobody at the keyboard.
+G3 is due Sun 23:30.
 
 I dropped the prebuilt image for judges. From nothing, on a clean CI runner, `make judge` builds the image and passes in 76 s on amd64 and 66 s on arm64, so a pulled image would save about a minute. A source build also means the image a judge runs is the code they can read.

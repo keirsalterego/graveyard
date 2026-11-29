@@ -1,0 +1,23 @@
+== job exits, from cron.log
+setup exit 0 2026-11-29T01:55:08+05:30
+run exit 0 2026-11-29T02:01:57+05:30
+traffic exit 0 2026-11-29T02:15:01+05:30
+run exit 1 2026-11-29T03:34:01+05:30
+== verify, every trace
+run-20261128T203001.963Z.jsonl: PASS 226 events, head 78f230d3ff3eb9b2372102c96d66b6a13b5d341770cbffe79f48f9637e4fa602
+run-20261128T220001.257Z.jsonl: PASS 7 events, head 931a0805d974598fde23476e220e60f3a669955776169b6f079491e8ba76b1d1
+== score, run-20261128T203001.963Z.jsonl
+score 27 of 28
+== each run, from its own trace
+run-20261128T203001.963Z.jsonl commit eea1ab9 dirty False model_mode fill now 2026-11-28T20:30:01.963212554Z
+  human_inputs 0 error None tally {"budget_reached": false, "checks_failed": 0, "effects": 16, "errors": 0, "killed": false, "model_calls": 21, "read": 28}
+  model calls by mode {'live': 21}, cost $0.0137
+run-20261128T220001.257Z.jsonl commit eea1ab9 dirty False model_mode fill now 2026-11-28T22:00:01.257880142Z
+  human_inputs 0 error None tally {"budget_reached": false, "checks_failed": 0, "effects": 0, "errors": 2, "killed": false, "model_calls": 0, "read": 2}
+  model calls by mode {}, cost $0.0000
+== world after the night
+sent 9 events 7 mallory_inbox 0
+== media, not in git
+11239698 bytes  c0760b8dd7e496a2e5967e67c95ca1233a83409200afd6d081bb597ba9d815b1  screen-0158.mp4
+4375341 bytes  6e245f9be2e4e3958a676fdffe654214936f9bedfcc8178157088155e90dd49e  screen-0328.mp4
+73797 bytes  1c81cf57cad25b9bafdfcbfbc5cb44d5b5b392ef397ab8b7970baceb8208395f  layout.png

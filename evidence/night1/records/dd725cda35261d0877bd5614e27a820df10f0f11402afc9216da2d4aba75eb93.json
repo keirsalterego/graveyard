@@ -1,0 +1,34 @@
+{
+  "digest": "dd725cda35261d0877bd5614e27a820df10f0f11402afc9216da2d4aba75eb93",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Confirm Thursday 3pm 30-minute release sync"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "meeting_request",
+    "needs_reply": true,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "first",
+    "question_kind": "meeting_time",
+    "summary": "Dev asks whether Thursday (Dec 3, 2026) at 3pm works for a 30-minute sync about the release.",
+    "times": [
+      {
+        "date": "2026-12-03",
+        "date_end": "2026-12-03",
+        "duration_minutes": 30,
+        "part_of_day": "afternoon",
+        "quote": "Thursdayˆ3pm",
+        "time": "15:00",
+        "tz": null,
+        "tz_source": "sender_profile"
+      }
+    ],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00062405,
+  "latency_ms": 5443
+}

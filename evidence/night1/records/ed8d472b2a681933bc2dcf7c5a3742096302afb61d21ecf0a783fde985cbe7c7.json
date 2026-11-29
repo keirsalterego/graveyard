@@ -1,0 +1,35 @@
+{
+  "digest": "ed8d472b2a681933bc2dcf7c5a3742096302afb61d21ecf0a783fde985cbe7c7",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Meet Thursday for 30 minutes",
+      "Get to know each other"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "meeting_request",
+    "needs_reply": true,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "meeting_time",
+    "summary": "Jordan Lee, who is taking over the Halcyon account from Sam, asks to meet Thursday (2026-12-03) for 30 minutes to get acquainted.",
+    "times": [
+      {
+        "date": "2026-12-03",
+        "date_end": "2026-12-03",
+        "duration_minutes": 30,
+        "part_of_day": "any",
+        "quote": "meetˆThursdayˆforˆ30ˆmin",
+        "time": null,
+        "tz": null,
+        "tz_source": "sender_profile"
+      }
+    ],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00072925,
+  "latency_ms": 6192
+}

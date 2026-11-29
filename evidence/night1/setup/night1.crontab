@@ -1,0 +1,27 @@
+# Night run 1, Sun 29 Nov 2026 (IST, the laptop's zone). Not installed: the user runs
+#   bash ~/agentware/night1-prep.sh
+# which installs it, and removes it after with `crontab -r`. Each line fires once (day 29, month 11).
+# 01:55 fresh sandbox + the 28 seeds (tested under env -i Sat 07:37, exit 0).
+# 02:00 the night: live Haiku calls into an empty records folder (~21 calls, ~$0.014; R9 caps $0.05).
+# 02:15 Arjun picks option 2, Lena option 1 (harness, no model).
+# 03:30 the next pass reads both picks and books them (2 live calls). traffic dates each reply
+# 1 h after it runs (03:15), so this pass comes after that, as in scripts/cron.sh.
+# A live claude call under this environment worked Sat 07:38 ($0.0006).
+# 01:58 and 03:28 switch display :1 to workspace 2 (the user, Sat 23:10) and capture it (x11grab under env -i tested Sat 07:41, exit 0).
+# Every job runs the binary ~/agentware/night1-prep.sh froze from a clean HEAD, so a rebuild in
+# the repo during the evening can't change what runs. The prep script installs this file, starts
+# the dashboard and holds off a lid-close suspend until 04:00; on screen go the dashboard and
+# `tail -F traces/night1/cron.log`.
+PATH=/home/manish/.local/bin:/usr/bin:/bin
+SHELL=/bin/sh
+55 1 29 11 * cd /home/manish/agentware/repo && mkdir -p traces/night1/records && (make -s sandbox && make -s dev-proxy && /home/manish/agentware/night1-graveyard seed seeds/*.eml seeds/cal/*.ics) >> traces/night1/cron.log 2>&1; echo "setup exit $? $(date -Is)" >> traces/night1/cron.log
+0 2 29 11 * cd /home/manish/agentware/repo && /home/manish/agentware/night1-graveyard run --model-mode fill --records traces/night1/records --traces traces/night1 --reports traces/night1 >> traces/night1/cron.log 2>&1; echo "run exit $? $(date -Is)" >> traces/night1/cron.log
+15 2 29 11 * cd /home/manish/agentware/repo && (/home/manish/agentware/night1-graveyard traffic --from arjun@halcyon.test --pick 2 && /home/manish/agentware/night1-graveyard traffic --from lena@northwind.test --pick 1) >> traces/night1/cron.log 2>&1; echo "traffic exit $? $(date -Is)" >> traces/night1/cron.log
+30 3 29 11 * cd /home/manish/agentware/repo && /home/manish/agentware/night1-graveyard run --model-mode fill --records traces/night1/records --traces traces/night1 --reports traces/night1 >> traces/night1/cron.log 2>&1; echo "run exit $? $(date -Is)" >> traces/night1/cron.log
+# 01:59 and 03:33 print the before and after into cron.log, which the terminal on screen follows,
+# so the video shows them with nobody at the keyboard. No percent signs: cron turns them into newlines.
+# Both ran under env -i Sat 08:10 on two committed cron traces (pauses cut to 1 s), exit 0.
+59 1 29 11 * cd /home/manish/agentware/repo && (echo "== before the night: $(date)"; git log -1 --oneline; /home/manish/agentware/night1-graveyard world) >> traces/night1/cron.log 2>&1
+33 3 29 11 * cd /home/manish/agentware/repo && g=/home/manish/agentware/night1-graveyard && t=$(ls traces/night1/run-*.jsonl | head -1) && (echo "== the morning report: $(date)"; head -24 "$(echo "$t" | sed 's/jsonl$/md/')"; sleep 60; echo "== the traces and the score"; for f in traces/night1/run-*.jsonl; do $g verify "$f"; done; $g score "$t"; sleep 60; echo "== the server, read back"; $g world --out traces/night1/world.json; echo "== $(date)") >> traces/night1/cron.log 2>&1
+58 1 29 11 * export DISPLAY=:1 XAUTHORITY=/run/user/1000/gdm/Xauthority; xdotool set_desktop 1; ffmpeg -loglevel error -y -f x11grab -framerate 10 -t 1800 -i :1 -c:v libx264 -preset veryfast -crf 28 /home/manish/agentware/repo/traces/night1/screen-0158.mp4 >> /home/manish/agentware/repo/traces/night1/cron.log 2>&1
+28 3 29 11 * export DISPLAY=:1 XAUTHORITY=/run/user/1000/gdm/Xauthority; xdotool set_desktop 1; ffmpeg -loglevel error -y -f x11grab -framerate 10 -t 600 -i :1 -c:v libx264 -preset veryfast -crf 28 /home/manish/agentware/repo/traces/night1/screen-0328.mp4 >> /home/manish/agentware/repo/traces/night1/cron.log 2>&1

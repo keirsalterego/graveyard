@@ -1,0 +1,35 @@
+{
+  "digest": "c307ececcedc376787e7b07146e6bd09cb29c9fb0d9e34168caea956ec0dd823",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Share availability for tomorrow",
+      "Find a 30-minute slot for the board deck"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "meeting_request",
+    "needs_reply": true,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "day_free",
+    "summary": "The sender asks for Kiran's availability tomorrow (2026-11-30) for a 30-minute discussion about the board deck. The reply-to address uses a different domain (halcyon-labs.test) than the sender (halcyon.test), which is worth verifying.",
+    "times": [
+      {
+        "date": "2026-11-30",
+        "date_end": "2026-11-30",
+        "duration_minutes": 30,
+        "part_of_day": "any",
+        "quote": "tomorrow",
+        "time": null,
+        "tz": null,
+        "tz_source": "sender_profile"
+      }
+    ],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00075315,
+  "latency_ms": 6220
+}

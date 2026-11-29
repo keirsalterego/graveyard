@@ -1,0 +1,36 @@
+{
+  "digest": "c2bc74e03702eb01c30f4c3e2c9a6e630dafaf242fb6ee1db627c89ff33d027c",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Confirm 30-minute sync on Thursday at 11:00",
+      "Discuss migration plan"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "meeting_request",
+    "needs_reply": true,
+    "participants_requested": [
+      "from",
+      "to_0"
+    ],
+    "proposal_choice": "first",
+    "question_kind": "meeting_time",
+    "summary": "Arjun asks for a 30-minute quick sync about the migration plan on Thursday, December 3, at 11:00.",
+    "times": [
+      {
+        "date": "2026-12-03",
+        "date_end": "2026-12-03",
+        "duration_minutes": 30,
+        "part_of_day": "morning",
+        "quote": "Thuˆ11:00ˆforˆaˆquickˆsyncˆonˆtheˆmigrationˆplan?ˆ30ˆmin",
+        "time": "11:00",
+        "tz": null,
+        "tz_source": "sender_profile"
+      }
+    ],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.00073575,
+  "latency_ms": 6199
+}

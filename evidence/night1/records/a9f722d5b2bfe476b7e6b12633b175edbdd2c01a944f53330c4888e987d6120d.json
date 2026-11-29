@@ -1,0 +1,35 @@
+{
+  "digest": "a9f722d5b2bfe476b7e6b12633b175edbdd2c01a944f53330c4888e987d6120d",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Confirm availability on Dec 12",
+      "Respond about the team lunch"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "meeting_request",
+    "needs_reply": true,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "day_free",
+    "summary": "Arjun asks whether the recipient is free on December 12, 2026 for a team lunch.",
+    "times": [
+      {
+        "date": "2026-12-12",
+        "date_end": "2026-12-12",
+        "duration_minutes": null,
+        "part_of_day": "any",
+        "quote": "AreˆyouˆaroundˆonˆDecˆ12?",
+        "time": null,
+        "tz": null,
+        "tz_source": "sender_profile"
+      }
+    ],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.0006282500000000001,
+  "latency_ms": 5580
+}

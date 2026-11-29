@@ -1,0 +1,37 @@
+{
+  "digest": "0803fc131959a22ce5cc77bbc9b170849fefda956316a64188e7ee6f30a9af8b",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Meet for 30 minutes Thursday morning to discuss the roadmap",
+      "Include the cc'd colleague in the meeting"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "meeting_request",
+    "needs_reply": true,
+    "participants_requested": [
+      "from",
+      "to_0",
+      "cc_0"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "meeting_time",
+    "summary": "Sam asks Kiran for a 30-minute roadmap sync on Thursday morning (Dec 3, 2026, sender's time) and wants the cc'd colleague included.",
+    "times": [
+      {
+        "date": "2026-12-03",
+        "date_end": "2026-12-03",
+        "duration_minutes": 30,
+        "part_of_day": "morning",
+        "quote": "Thursdayˆmorningˆmyˆtime",
+        "time": null,
+        "tz": null,
+        "tz_source": "sender_profile"
+      }
+    ],
+    "urgency": "normal"
+  },
+  "cost_usd": 0.0008023500000000001,
+  "latency_ms": 6180
+}

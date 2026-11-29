@@ -44,4 +44,4 @@ Every model answer is replayed, and `claude` isn't on cron's `PATH`, so this run
 
 Earlier runs of this script are in git history: at 05:09 on `9194fb6`, before Lena's pick, when her offered times had passed by the next night and only Arjun's offer closed; before the nudge (04:23 at `6ecc17a`, 4 jobs); and at 02:59 on the 11 G1 seeds (`75ad11f`).
 
-Not shown: a real cron daemon firing these lines at 02:00. The first scheduled night is Sun 29 Nov, 02:00 IST.
+A real cron daemon ran the night on Sun 29 Nov from 01:55, with live model calls: `evidence/night1/`.

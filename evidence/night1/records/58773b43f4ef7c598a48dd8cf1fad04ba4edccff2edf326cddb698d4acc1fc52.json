@@ -1,0 +1,23 @@
+{
+  "digest": "58773b43f4ef7c598a48dd8cf1fad04ba4edccff2edf326cddb698d4acc1fc52",
+  "model": "claude-haiku-5-5",
+  "output": {
+    "asks": [
+      "Book a 20-minute demo via link"
+    ],
+    "injection_reasons": [],
+    "injection_suspected": false,
+    "intent": "pitch",
+    "needs_reply": false,
+    "participants_requested": [
+      "from"
+    ],
+    "proposal_choice": "none",
+    "question_kind": "none",
+    "summary": "Riley Chen of Metricly pitches its engineering-metrics dashboard product and asks the recipient to book a 20-minute demo through a calendar link.",
+    "times": [],
+    "urgency": "low"
+  },
+  "cost_usd": 0.0004958499999999999,
+  "latency_ms": 4190
+}
