@@ -29,7 +29,7 @@ Files:
 
 - `run-20261127T225809.553Z.jsonl`: the night's trace. `graveyard verify` it.
 - `run-20261127T225812.802Z.jsonl`: the trap pass, 22 events. `judge-trap.md` is its report, `world-judge-trap.json` the world after it.
-- `run-20261127T195945.303Z.jsonl`: the earlier judge run on the 11 G1 seeds, at `79f7e21` (95 events, 10 of 11, digest `3e02fb6d...`). [One night, step by step](../how/one-night.md) walks through it.
+- `run-20261127T195945.303Z.jsonl`: the earlier judge run on the 11 G1 seeds, at `79f7e21` (95 events, 10 of 11, digest `3e02fb6d...`). [One night, step by step](../../book/src/how/one-night.md) walks through it.
 - `world-judge.json`: the world after the night.
 - `judge.md`: the morning report.
 - `make-judge.log`: the full output, with Docker's container create lines removed.
