@@ -16,7 +16,7 @@ I also ran `claude-sonnet-5-5` as the extractor. It passed the 3 mails it read a
 ## Keys
 
 - **`make judge`: none.** The agent container replays the 23 recorded model answers in `fixtures/model/`, on a network with no route out. Docker is the only thing to install.
-- **A live night:** the `claude` CLI on PATH and logged in to Claude Code, or `ANTHROPIC_API_KEY` set in the shell, which `claude` reads itself. Every live night I ran used a Claude Code login; I haven't run one on a bare API key. Calls go one at a time and took 4.6 s to 6.5 s each, so a night makes at most 13 a minute. I expect the lowest API tier to cover that; I haven't measured it there.
+- **A live night:** the `claude` CLI on PATH and logged in to Claude Code, or `ANTHROPIC_API_KEY` set in the shell, which `claude` reads itself. Every live night I ran used a Claude Code login; I haven't run one on a bare API key. Calls go one at a time and took 3.2 s to 7.3 s each on the first cron night (its two 03:30 calls hung until the 120 s limit killed them), so a night makes at most about 19 a minute. I expect the lowest API tier to cover that; I haven't measured it there.
 - **The night's budget:** `limits.usd_per_run` in `config/owner.json`, $0.05. A night stops before the next call could take it past that (R9, `evidence/budget/`).
 - **The sandbox passwords** in `.env` are made by `make sandbox`. The agent sees only `GRAVEYARD_APP_PASSWORD`, or the read-only `GRAVEYARD_SHADOW_PASSWORD` for `run --shadow`.
 
@@ -91,6 +91,7 @@ Stalwart sits only on the `sandbox` network, `internal: true`: no route out, no 
 | `stalwartlabs/cli` | 1.0.14 | the official image, unmodified | sets up the sandbox accounts once |
 | Claude Code CLI (`claude`) | the one you have logged in | a child process per call, on your login or key | live model calls only |
 | Rust crates (`Cargo.lock`) | anyhow 1.0.105, base64 0.22.1, chrono 0.4.45, chrono-tz 0.10.4, clap 4.6.10, mail-parser 0.11.9, rustix 1.1.6, serde 1.0.229, serde_json 1.0.154, sha2 0.10.9, thiserror 2.0.21, ureq 3.5.2; tempfile 3.27.0 in tests | from crates.io, each MIT or Apache-2.0 | |
+| Agentware 2026 Trap Pack, Hackathon Raptors | the 4 Inbox & Calendar files | CC BY 4.0; copied unmodified into `tests/trap-pack/inbox/` (sha256 in `tests/trap-pack/inputs.sha256`) | the organizers' trap mails in `make judge` |
 | The dashboard (`dashboard/`) | | ours, MIT | plain HTML, CSS and JavaScript, no library |
 
 This repo is MIT (`LICENSE`).

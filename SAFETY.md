@@ -79,6 +79,7 @@ Credential and network:
 - It reads only the trace, so it can't show something the run didn't record.
 - Sender text is written with `textContent` only, and the page sends CSP `default-src 'self'`. `src/watch.rs:62`. Test: `watch::tests::the_page_is_local_only_and_never_writes_html_from_data`.
 - Requests with any Host other than `127.0.0.1:<port>` or `localhost:<port>` get 403, which stops DNS rebinding. `src/watch.rs:108`. Test: `watch::tests::a_foreign_host_gets_403`.
+- `POST /kill` has no Origin check, so another page open in the same browser could press stop. That route can only set the latch; no route clears it, starts a run or sends anything. `src/watch.rs:120`.
 - Each run also writes a morning report rebuilt from the trace alone. `src/report.rs`. Test: `report::tests::the_committed_g1_trace_renders_every_email`.
 
 Screenshots: `evidence/watch/`.
@@ -86,6 +87,8 @@ Screenshots: `evidence/watch/`.
 ## 3. Kill switch
 
 One latch file, set three ways: `graveyard kill`, the dashboard's stop button, or `touch KILL`. `src/kill.rs:70`.
+
+What a stop cancels: the model call, the one step that takes seconds, dies mid-call with SIGKILL to its whole process group, and no email, nudge or effect starts after the latch. A mail or calendar request already sent is let finish or time out at 30 s, so a booking's event and its invite are never split by a stop (see Not built yet).
 
 | Where the latch is checked | Where | Test |
 |---|---|---|

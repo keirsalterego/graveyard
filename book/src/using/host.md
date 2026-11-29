@@ -37,7 +37,7 @@ The default model mode is `replay`: every answer comes from `fixtures/model/`, a
 ## 4. Check it
 
 ```console
-cargo run -q -- verify traces/run-<id>.jsonl               # PASS 95 events
+cargo run -q -- verify traces/run-<id>.jsonl               # PASS 226 events
 cargo run -q -- score traces/run-<id>.jsonl --min 28       # 28 of 28, exit 0
 cargo run -q -- world --out traces/world.json              # world 65901858... (as G2)
 cargo run -q -- probe-scope                                # scope: all 5 refused

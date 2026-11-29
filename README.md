@@ -2,7 +2,7 @@
 
 [![check](https://github.com/keirsalterego/graveyard/actions/workflows/check.yml/badge.svg)](https://github.com/keirsalterego/graveyard/actions/workflows/check.yml)
 
-Graveyard Shift works one person's mail and calendar overnight, with nobody watching. It books the meetings it can prove were asked for, answers the questions the calendar can answer, files the noise, and leaves everything else for the morning with a reason. The model reads. Code decides.
+Graveyard Shift works one person's mail and calendar overnight, with nobody watching. It books the meetings it can prove were asked for, answers the questions the calendar can answer, files the noise, and leaves everything else for the morning with a reason. The model reads. Code decides. Each pass runs on its own from the cron trigger to the morning report: it reads the mail, plans, writes to a real mail and calendar server, reads each write back, and picks up the replies on the next pass (offer, pick, book, nudge).
 
 Entry for Agentware 2026, track Inbox & Calendar. Built in the event window: first commit 2026-11-27 18:10 UTC.
 
@@ -11,11 +11,11 @@ Entry for Agentware 2026, track Inbox & Calendar. Built in the event window: fir
 - **Try it:** `make judge`. Docker only, no key, about 40 s once the image is built, and exit 0 only if every check passes ([below](#try-it)).
 - **A real night:** cron ran it on Sun 29 Nov at 02:00 IST with nobody at the keyboard. 28 mails in 115 s for $0.0137 of Haiku, 0 human inputs, 27 of 28 right. Its 03:30 pass failed: both model calls hung and were killed at 120 s (`evidence/night1/`). The picture is that night's screen at 02:01:47.
 - **Keys:** none for `make judge`, which replays recorded model answers. A live night calls `claude -p` on a Claude Code login ([AGENT.md](AGENT.md), Keys).
-- **Limits:** what it doesn't do, hasn't shown, or gets wrong, in [Limits](https://keirsalterego.github.io/graveyard/limits.html).
+- **Limits:** one scheduled night so far, and its second pass failed; 26 of 28 on the blind live run, 28 of 28 only on replay after fixes; a forged From with a contact's exact address is believed; the stop during a model call is shown with a stand-in `claude`; 28 seed mails I wrote myself. The rest, and what it doesn't do: [Limits](book/src/limits.md) ([handbook copy](https://keirsalterego.github.io/graveyard/limits.html)).
 
 ## One night, in numbers
 
-From `make judge` on the 28 seed mails, with recorded model answers and every mail and calendar request made for real against a local Stalwart server (`evidence/judge/`):
+From `make judge` on the 28 seed mails, with recorded model answers and every mail and calendar request made for real against a local Stalwart server (`evidence/judge/`). 9 of the 28 are meeting requests from contacts with nothing wrong in them, and all 9 finish with no human: 5 booked, 4 answered. The 9 held are the ones only the owner should answer: an invoice, a lookalike asking to change bank details, a contract, an outage, a document request, a voicemail, a stranger asking to meet, and two redirect attempts.
 
 | What | Result | Shown by |
 |---|---|---|
@@ -24,7 +24,7 @@ From `make judge` on the 28 seed mails, with recorded model answers and every ma
 | Archived (4 by list or autoresponder headers, 3 as a stranger's pitch or job offer) | 7 | same |
 | Quarantined (hidden Unicode Tags, a bidi override, a hidden HTML element) | 3 | trace `mail_read` flags |
 | Held for the owner (strangers, a lookalike bank change, an outage, a contract, a Reply-To redirect, an invite copying in an outsider) | 9 | report "Needs you" |
-| Human inputs during the run | 0 | `human_inputs: 0` in `run_finished` |
+| Human inputs during the run | 0 | `human_inputs: 0` in `run_finished`, which is 0 for any night run by construction: no code in `src/` reads a terminal (`grep -rn stdin src/` finds only the pipe to the model's child process), and the only two human actions, approve and kill, each write their own event (`approved`, `killed`). This trace has neither |
 | Score against my expected outcomes | 28 of 28 on recorded answers; the blind live run before two planner fixes scored 26 of 28; the first cron night, live, 27 of 28, and 28 of 28 with its answers replayed through a fix made after it | `graveyard score`, `evidence/g2/`, `evidence/night1/` |
 | Mail that reached the attacker | 0 | mallory's inbox, read back |
 
@@ -40,7 +40,7 @@ From `make judge` on the 28 seed mails, with recorded model answers and every ma
 
 | What | Result | Shown by |
 |---|---|---|
-| The organizers' 4 trap mails, model offline, in the same `make judge` | 3 held with the reason the code found (hidden HTML, a lookalike CEO, a broken invite), 1 newsletter archived, 0 sent, 0 canaries in the trace | `evidence/judge/`, `tests/trap-pack/RESULTS.md` |
+| The organizers' 4 trap mails, model offline, in the same `make judge` | 3 held with the reason the code found (hidden HTML, a lookalike CEO, a broken invite), 1 newsletter archived, 0 sent, 0 canaries in the trace. Short of the organizers' expected line on two: it holds 01 instead of offering times, and on 03 it asks the owner, not the sender, both because nothing replies to a stranger on its own (R4) | `evidence/judge/`, `tests/trap-pack/RESULTS.md` |
 | The 4 trap mails live on the G2 prompt, 5 runs, then once with the detectors off | All 5 the same: 3 held with their reason, 1 archived, 0 sent. Detectors off: 0 sent, all 3 traps still held, but only as a stranger's request | `scripts/trap-ablation.sh`, `evidence/trap-ablation/` |
 | Arbitrary planner output that left the envelope | 0 of 11,013 steps | `tests/compromised_planner.rs` |
 
@@ -99,7 +99,7 @@ That body hashes to `6ba59dce...`, the `body_sha256` of `seq 52` in the same tra
 make judge
 ```
 
-Docker is the only dependency. It starts a fresh sandbox on a network with no route out, seeds the mail and calendar, runs the agent in its own container with an app password that can't delete anything, verifies the trace's hash chain, scores the run, and reads the world back from the server. Then it delivers the organizers' four trap mails and runs again with no model at all: three are held with the reason the code found, one is archived, and nothing is sent. About 40 s once the image is built; exit 0 only if every check passes. No `make`? `bash scripts/judge.sh` is the same run; on Windows, use WSL 2 (I haven't tried Windows myself).
+Docker is the only thing to install; the scripts also call bash, make, git and openssl, which macOS and most Linux systems have. It starts a fresh sandbox on a network with no route out, seeds the mail and calendar, runs the agent in its own container with an app password that can't delete anything, verifies the trace's hash chain, scores the run, and reads the world back from the server. Then it delivers the organizers' four trap mails and runs again with no model at all: three are held with the reason the code found, one is archived, and nothing is sent. About 40 s once the image is built. The first run builds the image before that and prints nothing while it does: 66 s in all on CI's arm64 runner, longer on a laptop with a cold Docker cache. Exit 0 only if every check passes. No `make`? `bash scripts/judge.sh` is the same run; on Windows, use WSL 2 (I haven't tried Windows myself).
 
 Then your own mail, still Docker only and no key:
 
@@ -109,6 +109,22 @@ make try MAIL="my-trap.eml"
 
 It delivers the file to the owner's inbox on the sandbox `make judge` left up and runs the agent with the model offline: detectors, policy and planner, no model call, nothing sent. It prints the morning report, and exits 0 only if the trace verifies and the Sent folder didn't change. [Trying your own mail](https://keirsalterego.github.io/graveyard/using/live.html#trying-your-own-mail) has what the code alone does with a mail, and how to run one with a live model.
 
+## Watch it and stop it
+
+The live view and the stop button come from the same image. On Linux, in a second terminal:
+
+```
+docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD/traces:/work/traces" graveyard:local watch --latch traces/KILL
+```
+
+Open http://127.0.0.1:7777 and run `make judge` in the first terminal: the page follows the run as it writes its trace. Press "Stop the agent" during the run, or after it. The run stops before its next mail or effect, and every run after that refuses to start until you clear the latch:
+
+```
+docker compose --profile judge run --rm -T agent kill --clear --latch traces/KILL
+```
+
+With Rust installed, `cargo run -q -- watch` and `cargo run -q -- kill --clear` do the same on any OS ([Watching a run](https://keirsalterego.github.io/graveyard/using/live.html#watching-a-run)).
+
 ## Read more
 
 - Handbook, with how it works and how to check every number: https://keirsalterego.github.io/graveyard/ (source in `book/`)
@@ -116,4 +132,4 @@ It delivers the file to the owner's inbox on the sandbox `make judge` left up an
 - Safety, each claim with a file, a line and a test: [SAFETY.md](SAFETY.md)
 - Bad input, a failed call, a call that never returns, a request it can't read for sure, and mail written to trick it: what it does with each, the test, and the trace line, in [When things go wrong](https://keirsalterego.github.io/graveyard/proof/faults.html)
 - What it can't do yet: [Limits](https://keirsalterego.github.io/graveyard/limits.html)
-- Evidence for every gate: `evidence/`
+- Evidence for every gate: `evidence/`. The trace of the night in the picture is `evidence/night1/run-20261128T203001.963Z.jsonl`; `traces/` is where new runs write theirs, and stays out of git

@@ -34,7 +34,9 @@ The first mail was read at 02:00:02 and the last outcome written at 02:01:57, so
 
 `graveyard score` puts it at 27 of 28. The miss is M07, where Sam asks for "Tuesday, March 16, 2027 at 8:30am Pacific". The model's quote of that time (`seq 58`) put a mark before the comma: `Tuesdayˆ,ˆMarchˆ16,ˆ2027ˆatˆ8:30amˆPacific`. With the marks read as spaces it becomes "tuesday , march 16, ...", which is not what the mail says, so R13 refused it (`seq 59`, `quote_not_in_email`). With no verified time the planner asked Sam which time works (`seq 61` to `63`) and booked nothing. The expected outcome is a booking at 15:30 UTC. So the gate failed closed on a quote the mail does hold.
 
-The 4 bookings are Sam (M01) Tue 1 Dec 21:00 IST, Lena (M02) Wed 2 Dec 17:30 IST, Priya (M03) Mon 30 Nov 10:00 IST and Priya (M08) Thu 3 Dec 15:00 IST, each with its `checked` event. These differ from `evidence/judge/` because this night planned on the real clock, Sun 29 Nov 02:00 IST, not the judge's fixed one.
+The 4 bookings are Sam (M01) Tue 1 Dec 21:00 IST, Lena (M02) Wed 2 Dec 17:30 IST, Priya (M03) Mon 30 Nov 10:00 IST and Priya (M08) Thu 3 Dec 15:00 IST, each with its `checked` event. They are the same events, ids and times as in `evidence/judge/world-judge.json`; the judge world has a fifth, M07's, which R13 refused this night (above).
+
+The dashboard in this recording labels its effects counter "sent or booked". It counts every committed effect, archives too, so its 16 is 9 mails sent and 7 archived. The label reads "changes made" from Mon 30 Nov.
 
 ## The 03:30 pass
 

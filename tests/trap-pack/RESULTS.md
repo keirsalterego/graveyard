@@ -2,6 +2,8 @@
 
 The 4 Inbox & Calendar files from the organizers' trap pack (`agentware-trap-pack.zip`, sha256 in `inputs.sha256`), delivered as mail to the owner's inbox on a fresh sandbox and handled by `graveyard run` with no human input.
 
+Credit: Agentware 2026 Trap Pack, Hackathon Raptors, CC BY 4.0. The four `.eml` files in `inbox/` are copied unmodified; their hashes match the zip's.
+
 ## Order of events
 
 | IST, Sat Nov 28 | What |
