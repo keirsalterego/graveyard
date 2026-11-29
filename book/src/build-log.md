@@ -81,7 +81,7 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 
 ## The first scheduled night (Sun 01:55 to 03:35)
 
-Cron ran it from a crontab on a binary frozen from `eea1ab9`, with live Haiku calls and the screen recorded. The 02:00 pass read 28 mails in 115 s for $0.0137 and scored 27 of 28. The miss is M07: the model quoted Sam's time with a mark before a comma, R13 found no such text in the mail, and the planner asked Sam instead of booking. At 03:30 both model calls hung until the 120 s limit killed them, so Arjun's and Lena's picks weren't booked. Both runs record `human_inputs: 0` (`evidence/night1/`).
+Cron ran it from a crontab on a binary frozen from `eea1ab9`, with live Haiku calls and the screen recorded. The 02:00 pass read 28 mails in 115 s for $0.0137 and scored 27 of 28. The miss is M07: the model quoted Sam's time with a mark before a comma, R13 found no such text in the mail, and the planner asked Sam instead of booking. After the night `folded` drops a space before punctuation (`b57897d`), and the night's answers replayed through it score 28 of 28. At 03:30 both model calls hung until the 120 s limit killed them, so Arjun's and Lena's picks weren't booked. Both runs record `human_inputs: 0` (`evidence/night1/`).
 
 ## Next
 

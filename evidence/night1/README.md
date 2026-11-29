@@ -42,9 +42,13 @@ It read the two picks and called the model for each. Neither call answered: both
 
 I haven't found why the calls hung. The system journal logs no network change during the run. The same kind of call under cron's environment (`env -i` with the crontab's `PATH`) answered in 5 s at 09:57 the same morning.
 
-The report's first line reads "0 model calls (all answered from records; ...)". That's wrong: no call was answered. The report shows that wording whenever no call was live, and it doesn't check for no calls at all.
+The report's first line reads "0 model calls (all answered from records; ...)". That's wrong: no call was answered. The report showed that wording whenever no call was live, without checking for no calls at all. Fixed in `b57897d`: `report::tests::a_run_whose_calls_all_failed_claims_no_records` renders this trace.
 
 The 03:33 job ran while this pass was still waiting on Lena's call, and verified the trace it found: 5 events, head `c440705d...`, which is the `prev_hash` of `seq 5`. A trace cut off at the end still verifies as a shorter chain (`SAFETY.md`, audit trail); only a finished run ends in `run_finished`.
+
+## After the night: its answers through the fix
+
+R13 compares a quote with the mail after `folded`, which now drops a space before punctuation (`b57897d`, `evidence::tests::a_mark_before_a_comma_still_matches`). `replay/` is this night's 21 live answers, from `records/`, replayed through that commit on a fresh sandbox at the night's planning clock: 28 of 28, M07 booked 2027-03-16 15:30 UTC, all 21 answers from records and no live call, `human_inputs: 0`. Its trace verifies (226 events, head `86ec501e...`), and the server ends on `65901858...`, the world `make judge` checks for. I made the fix after seeing the miss, so the live score for this night stays 27 of 28.
 
 ## Media, not in git
 
