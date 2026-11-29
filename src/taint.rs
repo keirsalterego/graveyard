@@ -24,6 +24,7 @@
 //! | `own_words_cased` | `own_words`; the time-zone reader in `detect.rs` | the zones the mail names |
 //!
 //! None of them returns sender text to the planner, the outbox or the trace.
+//! `tests::the_readers_are_called_only_where_the_table_says` holds the callers to this table.
 //!
 //! # Datamarking
 //!
@@ -138,5 +139,41 @@ mod tests {
     #[test]
     fn debug_never_prints_the_text() {
         assert_eq!(format!("{:?}", Untrusted::new("secret plan")), "Untrusted(11 bytes)");
+    }
+
+    #[test]
+    fn the_readers_are_called_only_where_the_table_says() {
+        // The "What can still read the text" table above, as a check. A new caller fails here
+        // until the table names it; a caller that goes away fails until the table drops it.
+        let table = [
+            ("datamarked", vec!["extract.rs"]),
+            ("folded", vec!["detect.rs", "evidence.rs"]),
+            ("own_words", vec!["evidence.rs"]),
+            ("own_words_cased", vec!["detect.rs"]),
+        ];
+        let mut dirs = vec![std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))];
+        let mut found: Vec<(&str, String)> = Vec::new();
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if name != "taint.rs" {
+                    // taint.rs is skipped: it defines the readers, and own_words calls own_words_cased.
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    for (reader, _) in &table {
+                        if text.contains(&format!(".{reader}(")) || text.contains(&format!("::{reader}")) {
+                            found.push((reader, name.clone()));
+                        }
+                    }
+                }
+            }
+        }
+        found.sort();
+        let mut want: Vec<(&str, String)> =
+            table.iter().flat_map(|(r, files)| files.iter().map(|f| (*r, (*f).to_owned()))).collect();
+        want.sort();
+        assert_eq!(found, want);
     }
 }

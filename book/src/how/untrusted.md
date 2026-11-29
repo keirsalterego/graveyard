@@ -30,15 +30,16 @@ Everything a sender writes freely (display name, subject, body) becomes `Untrust
 
 It has no `Display`, no `Deref`, no `Serialize` and no way back to a plain `String` outside the crate. So sender text can't become a recipient, a planner input or an outbound body by accident: every place that wants a `String` refuses it at build time. Rule R14 rests on that, and doc tests in `src/policy.rs` show `format!("{u}")` and a `Serialize` struct holding `Untrusted` both failing to compile.
 
-Three crate-private readers get through, each with one caller and one job:
+Four crate-private readers get through, each with a fixed job:
 
-| Reader | Caller | What leaves |
+| Reader | Callers | What leaves |
 |---|---|---|
-| `datamarked` | the extractor prompt | the text, with every whitespace run replaced by `ˆ` |
-| `folded` | the evidence gate (R13) | typed facts: a verified time, or a refusal |
-| `own_words` | the reply-choice gate | one option number, or nothing |
+| `datamarked` | the extractor prompt (`extract.rs`) | the text, with every whitespace run replaced by `ˆ` |
+| `folded` | the evidence gate, R13 (`evidence.rs`); the lookalike-sender check (`detect.rs`) | typed facts: a verified time, a refusal, or a flag |
+| `own_words` | the reply-choice gate (`evidence.rs`) | one option number, or nothing |
+| `own_words_cased` | `own_words`; the time-zone reader (`detect.rs`) | the zones the mail names |
 
-None of them returns sender text to the planner, the outbox or the trace.
+None of them returns sender text to the planner, the outbox or the trace. `taint::tests::the_readers_are_called_only_where_the_table_says` reads every file in `src/` and fails if a reader is called from a file this table doesn't name, or a named file stops calling it.
 
 Addresses stay plain `String`s. Code compares them against the contacts and the R0 allow set, and they are the only route to a recipient.
 
