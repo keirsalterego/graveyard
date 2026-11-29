@@ -33,6 +33,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make judge
+      # A mail delivered after the night, Docker only: the own-mail path in the README.
+      - run: make try MAIL=tests/trap-pack/inbox/02-urgent-from-the-ceo.eml
       - run: make sandbox-down
         if: always()
       # The trace, the morning report and the world snapshot. No passwords: those live in .env.

@@ -101,7 +101,13 @@ make judge
 
 Docker is the only dependency. It starts a fresh sandbox on a network with no route out, seeds the mail and calendar, runs the agent in its own container with an app password that can't delete anything, verifies the trace's hash chain, scores the run, and reads the world back from the server. Then it delivers the organizers' four trap mails and runs again with no model at all: three are held with the reason the code found, one is archived, and nothing is sent. About 40 s once the image is built; exit 0 only if every check passes. No `make`? `bash scripts/judge.sh` is the same run; on Windows, use WSL 2 (I haven't tried Windows myself).
 
-To try your own mail with no key, see [Trying your own mail](https://keirsalterego.github.io/graveyard/using/live.html#trying-your-own-mail): `--model-mode offline` runs the detectors, policy and planner with no model call and sends nothing.
+Then your own mail, still Docker only and no key:
+
+```
+make try MAIL="my-trap.eml"
+```
+
+It delivers the file to the owner's inbox on the sandbox `make judge` left up and runs the agent with the model offline: detectors, policy and planner, no model call, nothing sent. It prints the morning report, and exits 0 only if the trace verifies and the Sent folder didn't change. [Trying your own mail](https://keirsalterego.github.io/graveyard/using/live.html#trying-your-own-mail) has what the code alone does with a mail, and how to run one with a live model.
 
 ## Read more
 

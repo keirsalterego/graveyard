@@ -1,4 +1,4 @@
-.PHONY: sandbox dev-proxy sandbox-down judge
+.PHONY: sandbox dev-proxy sandbox-down judge try
 
 # Fresh Stalwart with the fictional world and the agent's app password.
 sandbox:
@@ -18,3 +18,7 @@ sandbox-down:
 # The judge path: fresh sandbox, agent in the internal network on recorded answers, checks from outside.
 judge:
 	scripts/judge.sh
+
+# Your own mail, after `make judge`: make try MAIL="my.eml". Model offline, nothing sent.
+try:
+	scripts/try.sh $(MAIL)
