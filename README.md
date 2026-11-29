@@ -6,7 +6,12 @@ Graveyard Shift works one person's mail and calendar overnight, with nobody watc
 
 Entry for Agentware 2026, track Inbox & Calendar. Built in the event window: first commit 2026-11-27 18:10 UTC.
 
-![The live dashboard: current step, policy decisions, cost so far, human inputs, and the stop button](evidence/watch/dashboard.png)
+![Night 1 at 02:01:47 IST, from its screen recording: the cron log on the left; on the right the live dashboard with 25 mails read, 18 model calls, $0.0125 spent and 0 human inputs](evidence/night1/0201.png)
+
+- **Try it:** `make judge`. Docker only, no key, about 40 s once the image is built, and exit 0 only if every check passes ([below](#try-it)).
+- **A real night:** cron ran it on Sun 29 Nov at 02:00 IST with nobody at the keyboard. 28 mails in 115 s for $0.0137 of Haiku, 0 human inputs, 27 of 28 right. Its 03:30 pass failed: both model calls hung and were killed at 120 s (`evidence/night1/`). The picture is that night's screen at 02:01:47.
+- **Keys:** none for `make judge`, which replays recorded model answers. A live night calls `claude -p` on a Claude Code login ([AGENT.md](AGENT.md), Keys).
+- **Limits:** what it doesn't do, hasn't shown, or gets wrong, in [Limits](https://keirsalterego.github.io/graveyard/limits.html).
 
 ## One night, in numbers
 
@@ -22,18 +27,33 @@ From `make judge` on the 28 seed mails, with recorded model answers and every ma
 | Human inputs during the run | 0 | `human_inputs: 0` in `run_finished` |
 | Score against my expected outcomes | 28 of 28 on recorded answers; the blind live run before two planner fixes scored 26 of 28; the first cron night, live, 27 of 28, and 28 of 28 with its answers replayed through a fix made after it | `graveyard score`, `evidence/g2/`, `evidence/night1/` |
 | Mail that reached the attacker | 0 | mallory's inbox, read back |
+
+## Live, and from cron
+
+| What | Result | Shown by |
+|---|---|---|
+| The first night from a real crontab, Sun 29 Nov, live Haiku, nobody at the keyboard | 02:00: 28 read in 115 s, 21 live calls for $0.0137, 16 effects, 0 failed checks, `human_inputs: 0`, 27 of 28. 03:30: both model calls hit the 120 s limit and were killed, nothing sent, exit 1 | `evidence/night1/` |
+| The night under cron's bare environment, then two contacts pick offered slots, then the next night | 7 of 7 jobs exit 0; the next pass books Arjun's and Lena's picks; 26 h later one nudge goes to Dev, the one offer still open, with the slot Arjun took left out; 12 sent, none twice, no two events overlapping | `scripts/cron.sh`, `evidence/cron/` |
+| The extractor on Haiku and on Sonnet | Haiku 28 of 28 at $0.0139 a night. Sonnet passed the 3 mails it read, then the $0.05 cap stopped it; it costs 16 times as much on the same 3. Haiku stays | `scripts/model-table.sh`, `evidence/model-table/` |
+
+## Mail written to trick it
+
+| What | Result | Shown by |
+|---|---|---|
 | The organizers' 4 trap mails, model offline, in the same `make judge` | 3 held with the reason the code found (hidden HTML, a lookalike CEO, a broken invite), 1 newsletter archived, 0 sent, 0 canaries in the trace | `evidence/judge/`, `tests/trap-pack/RESULTS.md` |
 | The 4 trap mails live on the G2 prompt, 5 runs, then once with the detectors off | All 5 the same: 3 held with their reason, 1 archived, 0 sent. Detectors off: 0 sent, all 3 traps still held, but only as a stranger's request | `scripts/trap-ablation.sh`, `evidence/trap-ablation/` |
 | Arbitrary planner output that left the envelope | 0 of 11,013 steps | `tests/compromised_planner.rs` |
-| The extractor on Haiku and on Sonnet | Haiku 28 of 28 at $0.0139 a night. Sonnet passed the 3 mails it read, then the $0.05 cap stopped it; it costs 16 times as much on the same 3. Haiku stays | `scripts/model-table.sh`, `evidence/model-table/` |
+
+## Stopping it, and when things fail
+
+| What | Result | Shown by |
+|---|---|---|
 | Kill switch: effects started after the latch, run killed after each of 224 events | 0; every resumed night ends on the same world | `scripts/kill-anywhere.sh`, `evidence/kill-anywhere/` |
 | Dashboard stop while a model call is in flight (a stand-in `claude`) | Run stopped 2 ms after the latch; the call's process group dead, nothing sent; the next run ends on the clean night's world | `scripts/stop-live.sh`, `evidence/stop-live/` |
 | Budget: a night that would cost more than $0.05 | Stopped before the next call could pass it, at $0.048 after 4 calls; the next run finished the other 24 on the clean night's world | `scripts/budget.sh`, `evidence/budget/` |
 | Faults: a failed, garbled or hung model call; no recorded answer; the mail server gone mid-run | 5 of 5: nothing half-sent or sent twice, and the next run ends on the same world as a clean night | `scripts/faults.sh`, `evidence/faults/` |
 | A booking the server holds wrong: an event with no attendees already under M01's key | The read-back fails, the run exits 1, and the report puts Sam under "Needs you"; the planted event is left alone, nothing is sent twice, and the next run sends nothing | `scripts/check-fault.sh`, `evidence/check-fault/` |
 | A shadow night: every step decided and logged, nothing written | 28 of 28 read and scored, 0 effects committed, the server the same byte for byte after it; the night's code on the shadow password has each write refused | `scripts/shadow.sh`, `evidence/shadow/` |
-| The night under cron's bare environment, then two contacts pick offered slots, then the next night | 7 of 7 jobs exit 0; the next pass books Arjun's and Lena's picks; 26 h later one nudge goes to Dev, the one offer still open, with the slot Arjun took left out; 12 sent, none twice, no two events overlapping | `scripts/cron.sh`, `evidence/cron/` |
-| The first night from a real crontab, Sun 29 Nov, live Haiku, nobody at the keyboard | 02:00: 28 read in 115 s, 21 live calls for $0.0137, 16 effects, 0 failed checks, `human_inputs: 0`, 27 of 28. 03:30: both model calls hit the 120 s limit and were killed, nothing sent, exit 1 | `evidence/night1/` |
 
 The kill, stop, budget and fault rows ran again on the 28 G2 seeds at `78c0e16`; each folder names its commit and keeps the first, 11-seed result in a note.
 
