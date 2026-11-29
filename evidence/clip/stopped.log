@@ -1,0 +1,3 @@
+/tmp/tmp.0WdYSqdGnQ/t/run-20261129T044732.454Z.jsonl {"read":1,"model_calls":0,"effects":0,"checks_failed":0,"errors":1,"killed":true,"budget_reached":false} head=5678cfa319b65c0a9e171814d6ad4aad36e526b280f07299880788a91ec898af
+report /tmp/tmp.0WdYSqdGnQ/r/run-20261129T044732.454Z.md
+graveyard: 1 errors, 0 failed checks; see /tmp/tmp.0WdYSqdGnQ/t/run-20261129T044732.454Z.jsonl

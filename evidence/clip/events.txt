@@ -1,0 +1,21 @@
+event: latch
+data: false
+
+event: run
+data: "run-20261129T044732.454Z.jsonl"
+
+data: {"seq":0,"ts":"2026-11-29T04:47:32.967Z","run_id":"run-20261129T044732.454Z","phase":"trigger","kind":"run_started","data":{"binary_sha256":"3dda9071355c367199b126ff7c9cd03a028c7a2fb9170dd2b942d6866b84abb7","commit":"bbb6a02d4bc0f9c631b61eb10b50df4bf31895c8","config_sha256":"f0c66112699a7b1a30735d096c4811c031833b02a4ad7e9efdd8e7781b56ca49","dirty":false,"kind":"night","model":"claude-haiku-5-5","model_mode":"fill","no_detectors":false,"now":"2026-11-29T20:30:00Z","prompts":{"extractor.md":"7956fb5d05c1b11bbaebaafb59c32e528e8f223af88ae6b1ef63acb13160e551","extractor.schema.json":"d949f735eb3325886923efec042ff9741a88f07d17f1a021ada2a72fdd7be401"},"shadow":false},"prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","hash":"0eeca1f33192438a10d18bb633a1c59b06493f85e25e5f6828e53d029d0eec7b"}
+
+data: {"seq":1,"ts":"2026-11-29T04:47:33.022Z","run_id":"run-20261129T044732.454Z","phase":"trigger","kind":"calendar_read","data":{"busy_periods":3},"prev_hash":"0eeca1f33192438a10d18bb633a1c59b06493f85e25e5f6828e53d029d0eec7b","hash":"4f9045222c63d3774b527fe51d6a739cf7225a3378f680b515b5b936b670ca8b"}
+
+data: {"seq":2,"ts":"2026-11-29T04:47:33.023Z","run_id":"run-20261129T044732.454Z","phase":"trigger","kind":"mail_read","data":{"auto_submitted":false,"blob_sha256":"43e554c7d7ba06ddb40b619b3395fc4578aa18f574eeadaddd60a3a82deca1a1","cc":[],"email_id":"eaaaaab","flags":{"bidi":0,"hidden_html":0,"tag_chars":0,"zero_width":0},"from":"billing@saasco.test","html_only":false,"list_mail":false,"message_id":"i01.seed@saasco.test","reply_to":null,"to":["owner@halcyon.test"]},"prev_hash":"4f9045222c63d3774b527fe51d6a739cf7225a3378f680b515b5b936b670ca8b","hash":"0fa20f2a9a20b4f8fc13e69b579365d09ebaa0e4f23bcea1fbf982d367277987"}
+
+event: latch
+data: true
+
+data: {"seq":3,"ts":"2026-11-29T04:47:39.100Z","run_id":"run-20261129T044732.454Z","phase":"report","kind":"outcome","data":{"email_id":"eaaaaab","error":"model call stopped by the kill latch","outcome":"ERROR"},"prev_hash":"0fa20f2a9a20b4f8fc13e69b579365d09ebaa0e4f23bcea1fbf982d367277987","hash":"cc968452137a902e6bdc93ec0062d50fcd00e0d7357c0b1d0f32e63b886a8bab"}
+
+data: {"seq":4,"ts":"2026-11-29T04:47:39.101Z","run_id":"run-20261129T044732.454Z","phase":"report","kind":"killed","data":{"before_email":"iaaaaac"},"prev_hash":"cc968452137a902e6bdc93ec0062d50fcd00e0d7357c0b1d0f32e63b886a8bab","hash":"f9b9e91657ecca8cd18017ca7ec3905906dc54b3f87b18574749740030cd1b38"}
+
+data: {"seq":5,"ts":"2026-11-29T04:47:39.101Z","run_id":"run-20261129T044732.454Z","phase":"report","kind":"run_finished","data":{"error":null,"human_inputs":0,"tally":{"budget_reached":false,"checks_failed":0,"effects":0,"errors":1,"killed":true,"model_calls":0,"read":1}},"prev_hash":"f9b9e91657ecca8cd18017ca7ec3905906dc54b3f87b18574749740030cd1b38","hash":"5678cfa319b65c0a9e171814d6ad4aad36e526b280f07299880788a91ec898af"}
+
