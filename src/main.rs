@@ -28,8 +28,8 @@
 //!
 //! `run` (shared by `approve`) is where the audit trail starts:
 //!
-//! 1. Refuse to start if the kill latch is set, or if another run holds `traces/.lock`. No
-//!    trace is written.
+//! 1. Refuse to start if the kill latch is set, another run holds `traces/.lock` or the mail
+//!    server refuses the login. No trace is written.
 //! 2. For an approval, verify the night trace's chain and read the held step from it.
 //! 3. Open a new trace, `traces/run-<UTC time>.jsonl`, and write `run_started`: the commit and
 //!    dirty flag baked in by `build.rs`, the binary's SHA-256, the model and mode, the planning
@@ -420,6 +420,8 @@ fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
         Err(std::fs::TryLockError::Error(e)) => return Err(e).with_context(|| format!("can't lock {}", lock_path.display())),
     }
     let password = password.context("GRAVEYARD_APP_PASSWORD is not set (run make sandbox)")?;
+    // Log in before the trace opens, so a refused login leaves no trace, like a set latch.
+    let mail = Jmap::connect(base, OWNER, &password)?;
     // An approval names a step in a night trace. The trace must verify before it is believed.
     let held = match &o.approve {
         Some((night, id)) => {
@@ -456,7 +458,6 @@ fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
             "extractor.schema.json": sha256_hex(extract::SCHEMA.as_bytes()),
         },
     }))?;
-    let mail = Jmap::connect(base, OWNER, &password)?;
     let cal = Cal::new(base, OWNER, &password);
     let model = ModelPort::new(o.mode, &o.records).with_latch(&o.latch);
     let ports = engine::Ports { mail: &mail, cal: &cal, model: &model };

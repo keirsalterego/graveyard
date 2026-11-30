@@ -48,3 +48,20 @@ fn a_second_run_refuses_to_start_while_one_holds_the_lock() {
     let runs = std::fs::read_dir(&traces).unwrap().filter(|e| e.as_ref().unwrap().file_name() != ".lock").count();
     assert_eq!(runs, 0, "a refused run must not start a trace");
 }
+
+#[test]
+fn a_run_whose_login_fails_writes_no_trace() {
+    let dir = tempfile::tempdir().unwrap();
+    let traces = dir.path().join("traces");
+    let out = Command::new(env!("CARGO_BIN_EXE_graveyard"))
+        .args(["--jmap", "http://127.0.0.1:9", "run", "--latch"])
+        .arg(dir.path().join("KILL"))
+        .arg("--traces")
+        .arg(&traces)
+        .env("GRAVEYARD_APP_PASSWORD", "unused")
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let runs = std::fs::read_dir(&traces).unwrap().filter(|e| e.as_ref().unwrap().file_name() != ".lock").count();
+    assert_eq!(runs, 0, "a run that can't log in must not start a trace");
+}

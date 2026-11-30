@@ -106,9 +106,9 @@ A model call also dies at 120 s on its own: `src/ports/model.rs:181`, test `mode
 Every run writes one JSONL trace. Each line holds the hash of the line before it, so an edit, a reorder or a line dropped from the middle breaks the chain. Lines cut off the end leave a shorter chain that still verifies, so a whole night is a trace whose last line is `run_finished`. `src/event.rs:97`, `src/log.rs:139`. `graveyard verify <trace>` checks it.
 
 - Tests (`tests/log_verify.rs`): `an_edited_line_fails`, `a_dropped_line_fails`, `reordered_lines_fail`, `an_empty_trace_fails`, `a_rehashed_edit_still_fails_on_the_next_line`, `create_refuses_an_existing_trace`.
-- `run_started` records the commit, whether the tree was dirty, the binary's SHA-256, the prompt and schema hashes and the owner config hash. `src/main.rs:441`.
+- `run_started` records the commit, whether the tree was dirty, the binary's SHA-256, the prompt and schema hashes and the owner config hash. `src/main.rs:443`.
 - Each step is logged before its effect: `decided`, then `effect_prepared`, then the send, then `effect_committed`, then `checked` from a server readback. `src/engine.rs:383`, `:564`, `:591`.
-- `run_finished` records `human_inputs`: 0 for a night run, 1 for an approval run. `src/main.rs:479`.
+- `run_finished` records `human_inputs`: 0 for a night run, 1 for an approval run. `src/main.rs:480`.
 - Replay: each `model_called` event names its answer by `digest`, the file name of the stored answer in `fixtures/model/` (all 21 in the judge trace have one). `make judge` reruns the night on those answers against a fresh server and passes only if it ends on world `65901858...` (`scripts/judge.sh:9`, `:53`; CI job `judge`). `graveyard report <trace>` rebuilds the morning report from the trace alone (`src/main.rs:234`).
 
 ## Not built yet
