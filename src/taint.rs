@@ -14,12 +14,13 @@
 //!
 //! # What can still read the text
 //!
-//! Four crate-private readers, each with a fixed job:
+//! Five crate-private readers, each with a fixed job:
 //!
 //! | Reader | Callers | What leaves |
 //! |---|---|---|
 //! | `datamarked` | the extractor prompt | the text, with every whitespace run replaced by `ˆ` |
-//! | `folded` | the evidence gate (R13); the lookalike-sender check | typed facts: a verified time, a refusal, or a flag |
+//! | `folded` | the evidence gate (R13), for the quote and the subject; the lookalike-sender check | typed facts: a verified time, a refusal, or a flag |
+//! | `own_folded` | the evidence gate (R13), for the body | typed facts: a verified time or a refusal |
 //! | `own_words` | the reply-choice gate | one option number, or nothing |
 //! | `own_words_cased` | `own_words`; the time-zone reader in `detect.rs` | the zones the mail names |
 //!
@@ -69,7 +70,16 @@ impl Untrusted {
     /// before punctuation. For the evidence gate (R13), which turns it into typed facts and never
     /// passes the text on.
     pub(crate) fn folded(&self) -> String {
-        let spaced = self.0.replace(MARK, " ").to_lowercase();
+        Self::fold(&self.0)
+    }
+
+    /// `folded`, over the sender's own lines. A time in a quoted line is not the sender's (R13).
+    pub(crate) fn own_folded(&self) -> String {
+        Self::fold(&self.own_lines())
+    }
+
+    fn fold(text: &str) -> String {
+        let spaced = text.replace(MARK, " ").to_lowercase();
         let mut out = String::with_capacity(spaced.len());
         for (i, word) in spaced.split_whitespace().enumerate() {
             // A model quoting datamarked text can mark a comma off as its own word: night 1, M07.
@@ -81,9 +91,9 @@ impl Untrusted {
         out
     }
 
-    /// Words of the sender's own lines, case kept: quoted lines (`>`) and everything from an
-    /// "On ... wrote:" line on are left out. For the reply-choice gate and the invite zone check.
-    pub(crate) fn own_words_cased(&self) -> Vec<String> {
+    /// The sender's own lines: quoted lines (`>`) and everything from an "On ... wrote:" line on
+    /// are left out.
+    fn own_lines(&self) -> String {
         let text = self.0.replace(MARK, " ");
         let own = text
             .lines()
@@ -92,7 +102,13 @@ impl Untrusted {
                 !(l.starts_with("on ") && l.ends_with("wrote:"))
             })
             .filter(|l| !l.trim_start().starts_with('>'));
-        own.flat_map(|l| l.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_owned).collect::<Vec<_>>()).collect()
+        own.collect::<Vec<_>>().join("\n")
+    }
+
+    /// Words of the sender's own lines, case kept. For the reply-choice gate and the invite zone
+    /// check.
+    pub(crate) fn own_words_cased(&self) -> Vec<String> {
+        self.own_lines().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_owned).collect()
     }
 
     /// `own_words_cased`, lowercased.
@@ -148,6 +164,7 @@ mod tests {
         let table = [
             ("datamarked", vec!["extract.rs"]),
             ("folded", vec!["detect.rs", "evidence.rs"]),
+            ("own_folded", vec!["evidence.rs"]),
             ("own_words", vec!["evidence.rs"]),
             ("own_words_cased", vec!["detect.rs"]),
         ];

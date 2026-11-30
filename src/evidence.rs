@@ -1,6 +1,6 @@
 //! Evidence gate (R13): a time the model extracted becomes a fact only if the email backs it.
 //!
-//! The quote must be in the visible subject or body (case, whitespace and datamarks folded),
+//! The quote must be in the sender's own lines or the subject (case, whitespace and datamarks folded),
 //! every weekday it names must fall in the resolved days, a clock time's hour must be among its
 //! numbers, the days must sit near the Date header, and a zone must be a real IANA name. Anything
 //! else is unverified, and policy then allows nothing that relies on it.
@@ -110,9 +110,9 @@ pub fn choice(said: ProposalChoice, mail: &Mail) -> Option<usize> {
 pub fn check(t: &TimeRef, mail: &Mail, sent: DateTime<FixedOffset>, default_zone: Tz) -> Result<Verified, Refusal> {
     let quote = t.quote.folded();
     // Fewer than 3 letters or digits ("at", "1") would match almost any mail.
-    // The quote must be in the text/plain part or the subject; the HTML part is never read.
+    // The quote must be in the sender's own text/plain lines or the subject; HTML is never read.
     if quote.chars().filter(|c| c.is_alphanumeric()).count() < 3
-        || !(mail.body.folded().contains(&quote) || mail.subject.folded().contains(&quote))
+        || !(mail.body.own_folded().contains(&quote) || mail.subject.folded().contains(&quote))
     {
         return Err(Refusal::QuoteNotInEmail);
     }
@@ -211,6 +211,20 @@ mod tests {
         let v = check(&time("2026-12-03", "2026-12-03", Some("11:00"), "Thuˆ11:00"), &m, sent, KOLKATA).unwrap();
         assert_eq!(v.at, NaiveTime::from_hms_opt(11, 0, 0));
         assert_eq!(v.zone, KOLKATA);
+    }
+
+    #[test]
+    fn a_time_from_a_quoted_line_is_refused() {
+        let t = time("2026-12-01", "2026-12-01", Some("14:00"), "Tuesday 2pm");
+        for body in [
+            "No, that week is bad.\r\n> How about Tuesday 2pm?",
+            "No, that week is bad.\r\n\r\nOn Sat, 28 Nov 2026, Kiran wrote:\r\nHow about Tuesday 2pm?",
+        ] {
+            let (m, sent) = mail(body);
+            assert_eq!(check(&t, &m, sent, KOLKATA), Err(Refusal::QuoteNotInEmail), "{body}");
+        }
+        let (m, sent) = mail("How about Tuesday 2pm?\r\n> Which day suits you?");
+        assert!(check(&t, &m, sent, KOLKATA).is_ok());
     }
 
     #[test]

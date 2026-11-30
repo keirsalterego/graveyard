@@ -30,12 +30,13 @@ Everything a sender writes freely (display name, subject, body) becomes `Untrust
 
 It has no `Display`, no `Deref`, no `Serialize` and no way back to a plain `String` outside the crate. So sender text can't become a recipient, a planner input or an outbound body by accident: every place that wants a `String` refuses it at build time. Rule R14 rests on that, and doc tests in `src/policy.rs` show `format!("{u}")` and a `Serialize` struct holding `Untrusted` both failing to compile.
 
-Four crate-private readers get through, each with a fixed job:
+Five crate-private readers get through, each with a fixed job:
 
 | Reader | Callers | What leaves |
 |---|---|---|
 | `datamarked` | the extractor prompt (`extract.rs`) | the text, with every whitespace run replaced by `ˆ` |
-| `folded` | the evidence gate, R13 (`evidence.rs`); the lookalike-sender check (`detect.rs`) | typed facts: a verified time, a refusal, or a flag |
+| `folded` | the evidence gate, R13 (`evidence.rs`), for the quote and the subject; the lookalike-sender check (`detect.rs`) | typed facts: a verified time, a refusal, or a flag |
+| `own_folded` | the evidence gate, R13 (`evidence.rs`), for the body | typed facts: a verified time or a refusal |
 | `own_words` | the reply-choice gate (`evidence.rs`) | one option number, or nothing |
 | `own_words_cased` | `own_words`; the time-zone reader (`detect.rs`) | the zones the mail names |
 
