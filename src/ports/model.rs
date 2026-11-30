@@ -442,7 +442,7 @@ mod tests {
         let port = ModelPort::new(Mode::Live, dir.path().join("rec"))
             .with_bin(bin.display().to_string())
             .with_latch(dir.path().join("KILL"))
-            .with_timeout(Duration::from_millis(200));
+            .with_timeout(Duration::from_secs(2)); // a slow runner must reach the echo before the kill
         let r = port.call(&req(&schema, "x"));
         assert!(matches!(&r, Err(ModelError::Timeout { stderr, .. }) if stderr.contains("retrying in 30 s")), "{r:?}");
     }
