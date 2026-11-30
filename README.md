@@ -29,19 +29,7 @@ Entry for Agentware 2026, track Inbox & Calendar. Built in the event window: fir
 
 Only one box is a model; the rest is code. Hidden-text, list and impersonating mail skip the model.
 
-```mermaid
-flowchart TB
-  A["one mail"] --> B["detectors"]
-  B -- "hidden text, list or impersonating mail" --> E
-  B -- "everything else" --> C["model, no tools: fills a typed form"]
-  C --> D["evidence check: quoted words must be in the mail"]
-  D --> E["planner: a closed menu of steps"]
-  E --> F["policy: rules R0 to R13"]
-  F -- "allowed" --> G["effect: a templated mail with the footer, a booking, or a move to a folder"]
-  F -- "held or blocked, with the rule" --> H["morning report"]
-  G --> S[("mail and calendar server: written, then read back and checked")]
-  S --> H
-```
+[![One mail: detectors, the model, the evidence check, the planner, the policy, the effect, the server read back, the morning report. Hidden-text, list and impersonating mail skip the model. Held or blocked mail goes to the report with the rule.](docs/one-mail.png)](docs/one-mail.excalidraw)
 
 ## One night, in numbers
 
