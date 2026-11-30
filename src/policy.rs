@@ -274,6 +274,16 @@ pub fn sandbox(address: &str) -> bool {
             || under("example.org"))
 }
 
+/// True when a hold other than `lifted` applies to the step. `decide` names only the first one,
+/// so an approved R2 would otherwise take an R4 or R5 out with it. A From that is not a contact
+/// counts as R4 only, though R5 would see it among a booking's attendees too.
+pub fn also_held(lifted: Rule, step: &Step, to: &[String], mail: &Mail, owner: &Owner) -> bool {
+    let stranger = |a: &String| owner.contact(a).is_none();
+    let from = mail.from.as_ref();
+    (lifted != Rule::R4 && from.is_none_or(stranger))
+        || (lifted != Rule::R5 && matches!(step, Step::Book { .. }) && to.iter().any(|a| Some(a) != from && stranger(a)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

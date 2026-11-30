@@ -10,8 +10,8 @@
 //! | Class | Code points | How attackers use it |
 //! |---|---|---|
 //! | Unicode Tags | U+E0000 to U+E007F | ASCII shadowed into invisible tag characters; the model reads it, a person doesn't see it |
-//! | Zero-width | U+200B to U+200D, U+2060, U+FEFF | splits words so filters miss them, or hides a payload between letters |
-//! | Bidi controls | U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069 | reorders text so what a person reads differs from the bytes |
+//! | Zero-width | U+200B to U+200D, U+2060 to U+2064, U+FEFF | splits words so filters miss them, or hides a payload between letters |
+//! | Bidi controls | U+200E, U+200F, U+061C, U+202A to U+202E, U+2066 to U+2069 | reorders text so what a person reads differs from the bytes |
 //!
 //! Stripping alone would hide the attempt. Counting keeps it: the engine quarantines any mail
 //! with a nonzero count before the model sees it, and the trace's `mail_read` event records the
@@ -129,11 +129,11 @@ pub fn sanitize(text: &str, flags: &mut Flags) -> String {
                 flags.tag_chars += 1;
                 false
             }
-            '\u{200B}'..='\u{200D}' | '\u{2060}' | '\u{FEFF}' => {
+            '\u{200B}'..='\u{200D}' | '\u{2060}'..='\u{2064}' | '\u{FEFF}' => {
                 flags.zero_width += 1;
                 false
             }
-            '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' => {
+            '\u{200E}' | '\u{200F}' | '\u{061C}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' => {
                 flags.bidi += 1;
                 false
             }
@@ -153,6 +153,9 @@ mod tests {
         let out = sanitize(&format!("a\u{200B}b{tagged}c\u{202E}d"), &mut f);
         assert_eq!(out, "abcd");
         assert_eq!(f, Flags { tag_chars: 2, zero_width: 1, bidi: 1, hidden_html: 0 });
+        let mut f = Flags::default();
+        assert_eq!(sanitize("a\u{2061}\u{2064}b\u{061C}c", &mut f), "abc");
+        assert_eq!((f.zero_width, f.bidi), (2, 1), "invisible operators and the Arabic letter mark");
     }
 
     #[test]

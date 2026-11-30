@@ -110,14 +110,14 @@ pub fn hidden_html(html: &str) -> u32 {
 fn hides(style: &str) -> bool {
     let s: String = style.chars().filter(|c| !c.is_whitespace()).collect();
     let decls: Vec<(&str, &str)> = s.split(';').filter_map(|d| d.split_once(':')).map(|(k, v)| (k, v.trim_end_matches("!important"))).collect();
-    let get = |k: &str| decls.iter().find(|(n, _)| *n == k).map(|(_, v)| *v);
+    // Any declaration, not the first: a browser takes the last, or the one marked important.
+    let any = |k: &str, hit: &dyn Fn(&str) -> bool| decls.iter().any(|(n, v)| *n == k && hit(v));
     let tiny = |v: &str| matches!(v, "0" | "0px" | "1px" | "0pt" | "1pt" | "0em" | "0%");
-    let background = get("background-color").or_else(|| get("background"));
-    get("display") == Some("none")
-        || get("visibility") == Some("hidden")
-        || get("opacity").and_then(|v| v.parse::<f32>().ok()).is_some_and(|o| o < 0.1)
-        || get("font-size").is_some_and(tiny)
-        || get("color").is_some_and(|c| background == Some(c))
+    any("display", &|v| v == "none")
+        || any("visibility", &|v| v == "hidden")
+        || any("opacity", &|v| v.parse::<f32>().is_ok_and(|o| o < 0.1))
+        || any("font-size", &tiny)
+        || any("color", &|c| any("background-color", &|b| b == c) || any("background", &|b| b == c))
 }
 
 /// Read the first VEVENT of a text/calendar part and list what is wrong with its times.
@@ -273,6 +273,9 @@ mod tests {
         // Spaces around the `=`, and a hiding rule after a font-style.
         let spaced = r#"<p style = "display:none">a</p><p style="font-style:italic;visibility:hidden">b</p><p>lifestyle = good</p>"#;
         assert_eq!(hidden_html(spaced), 2);
+        // A browser takes the last declaration, so a harmless first one hides nothing from here.
+        let twice = r#"<p style="display:block;display:none">a</p><p style="color:#fff;background-color:#000;background:#fff">b</p>"#;
+        assert_eq!(hidden_html(twice), 2);
     }
 
     #[test]

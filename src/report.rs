@@ -249,7 +249,7 @@ fn why(m: &Mail) -> String {
         // An approval run that stayed held: say what changed, not the night's rule again.
         let a = &d["approval"];
         if a["calendar_agrees"] == false || a["covered"] == false {
-            let what = if a["calendar_agrees"] == false { "the calendar changed after the night run" } else { "policy now gives a different hold" };
+            let what = if a["calendar_agrees"] == false { "the calendar changed after the night run" } else { "policy doesn't hold it for that one rule alone" };
             let noun = if step == "book" { "booking" } else { step };
             parts.push(format!("Your approval was not used: {what}, so the {noun} you approved no longer fits. Nothing was sent."));
             continue;

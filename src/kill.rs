@@ -26,7 +26,7 @@
 //! |---|---|
 //! | `main.rs`, before a run opens its trace | the run refuses with exit 1 and writes no trace |
 //! | `engine::run`, before each email | a `killed` event, then the run ends |
-//! | `engine::one` and `engine::approve`, before each effect | a `killed` event, nothing sent for that step |
+//! | `engine::one`, `engine::nudge` and `engine::approve`, before each effect | a `killed` event, nothing sent for that step |
 //! | `ports::model`, every 10 ms during a call | SIGKILL to the whole `claude` process group |
 //!
 //! The file holds a timestamp and the reason, so the morning report can say who pulled it. Its

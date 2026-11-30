@@ -121,7 +121,7 @@ pub fn prepare(step: &Step, source: &str, to: &[String], owner: &Owner, zone: Tz
         Step::Archive | Step::Escalate { .. } | Step::Quarantine => return None,
     };
     let body = format!("Hello,\n\n{text}\n\n-- \n{}\n", footer(owner));
-    let in_reply_to = safe_id(source).then(|| source.to_owned());
+    let in_reply_to = (safe_id(source) && !owner.honeytokens.iter().any(|t| source.to_ascii_uppercase().contains(&t.to_ascii_uppercase()))).then(|| source.to_owned());
     let offer = match step {
         Step::Reply { template: Template::ProposeSlots | Template::Alternatives | Template::Nudge, slots } if !slots.is_empty() => Some(offer_header(slots)),
         _ => None,
@@ -280,6 +280,11 @@ mod tests {
         assert!(safe_id("CAF=x+1@mail.example"));
         assert!(!safe_id("a@b\r\nBcc: mallory@evil.test"));
         assert!(!safe_id("<a@b>"));
+        // R10 covers the threading headers too: an id holding a honeytoken is left out of them.
+        let step = Step::Reply { template: Template::ClarifyTime, slots: vec![] };
+        let reply = |id: &str| prepare(&step, id, &["sam@northwind.test".into()], &Owner::shipped(), Asia::Kolkata, now()).unwrap();
+        assert_eq!(reply("m01@northwind.test").in_reply_to.as_deref(), Some("m01@northwind.test"));
+        assert_eq!(reply("gy-honey-7@northwind.test").in_reply_to, None);
     }
 
     #[test]

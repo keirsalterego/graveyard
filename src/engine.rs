@@ -241,9 +241,7 @@ fn nudge(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, busy: &[
         let Some(req) = inbound.iter().find(|i| i.message_id.is_some() && i.message_id == offer.in_reply_to) else { continue };
         let open = |sl: &crate::slots::Slot| sl.start > s.now && !busy.iter().any(|(a, b)| sl.start < *b && *a < sl.end);
         let slots: Vec<_> = offer.offer.as_deref().and_then(outbox::parse_offer).unwrap_or_default().into_iter().filter(open).collect();
-        if slots.is_empty() {
-            continue;
-        }
+        if slots.is_empty() { continue }
         if kill::latched(s.latch) {
             trace.append(ts(), Phase::Report, Kind::Killed, json!({"before_email": req.id}))?;
             tally.killed = true;
@@ -265,6 +263,8 @@ fn nudge(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, busy: &[
         let outcome = match decision {
             Decision::Approval(_) => Outcome::Approval,
             Decision::Block(_) => Outcome::Blocked,
+            // SAFETY: checked again before the effect, as in `one`: the download above takes time.
+            Decision::Allow if kill::latched(s.latch) => { trace.append(ts(), Phase::Act, Kind::Killed, json!({"before_effect_for": req.id}))?; tally.killed = true; return Ok(()) }
             Decision::Allow => {
                 let out = outbox::prepare(&step, &source, &to, owner, recipient_zone(owner, &to), s.now).context("a nudge built no message")?;
                 act_send(ports, s, trace, boxes, &req.id, &out, tally)?;
@@ -385,9 +385,9 @@ fn one(
             (Decision::Approval(_), _) => Outcome::Approval,
             (Decision::Block(rule), _) => {
                 if counts.blocked(owner) {
+                    tally.killed = true; // first, so the run stops even if the latch can't be written
                     kill::set(s.latch, &format!("R11: {} blocked steps in one run", counts.blocked))?;
                     trace.append(ts(), Phase::Plan, Kind::Killed, json!({"email_id": id, "rule": "R11", "blocked": counts.blocked, "last": rule}))?;
-                    tally.killed = true;
                 }
                 Outcome::Blocked
             }
@@ -458,11 +458,11 @@ pub fn held(trace: &str, email_id: &str) -> Result<Approval> {
 }
 
 /// Invariant: an approval lifts one hold, the one the owner saw, for the recipients they saw.
-/// The step goes ahead only when policy, run again now, holds it for that same rule. Block
-/// rules (R13, R0, R8) are checked before any hold, so a step that would be blocked now stays
+/// The step goes ahead only when policy, run again now, holds it for that rule and no other.
+/// Block rules (R13, R0, R8) come before any hold, so a step that would be blocked now stays
 /// blocked. Test: engine::tests::an_approval_lifts_only_the_hold_the_owner_saw.
-pub fn covers(a: &Approval, to: &[String], now: Decision) -> bool {
-    a.to == to && now == Decision::Approval(a.rule)
+pub fn covers(a: &Approval, to: &[String], now: Decision, mail: &Mail, owner: &Owner) -> bool {
+    a.to == to && now == Decision::Approval(a.rule) && !policy::also_held(a.rule, &a.step, to, mail, owner)
 }
 
 /// Approval run: one held step through POLICY, ACT and CHECK. The owner started it with
@@ -489,7 +489,7 @@ pub fn approve(ports: &Ports, s: &Settings, trace: &mut Trace, a: &Approval) -> 
     // POLICY, run again: recipients are derived from the mail again, not taken from the trace.
     let to = policy::recipients(&a.step, &mail, owner);
     let now = policy::decide(&a.step, &to, &mail, owner, &Counts::default());
-    let covered = covers(a, &to, now);
+    let covered = covers(a, &to, now, &mail, owner);
     let busy = ports.cal.busy(s.now, s.now + TimeDelta::days(400))?;
     let calendar_agrees = plan::still_true(&a.step, owner, &busy, s.now);
     let go = covered && calendar_agrees;
@@ -565,9 +565,9 @@ fn act_send(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, id: &
     // SAFETY: R10 runs on the finished message, after every other check, so nothing built later
     // can add a token. Test: policy::tests::a_honeytoken_anywhere_in_a_message_is_found.
     if policy::honeytoken(out, s.owner).is_some() {
+        tally.killed = true; // first, as for R11
         kill::set(s.latch, "R10: a honeytoken in an outbound message")?;
         trace.append(ts(), Phase::Act, Kind::Killed, json!({"email_id": id, "rule": "R10", "effect_id": out.key}))?;
-        tally.killed = true;
         bail!("R10: a honeytoken in an outbound message; nothing sent, kill latch set");
     }
     // Invariant: a shadow night stops here, after R10 and before any server write.
@@ -664,9 +664,101 @@ mod tests {
     #[test]
     fn an_approval_lifts_only_the_hold_the_owner_saw() {
         let a = approval(Rule::R2);
+        let o = Owner::shipped();
+        let mail = ingest::parse(b"From: ceo@halcyon.test\r\nReply-To: x@evil.test\r\nTo: owner@halcyon.test\r\n\r\nhi\r\n").unwrap();
+        let covers = |a: &Approval, to: &[String], now| covers(a, to, now, &mail, &o);
         assert!(covers(&a, &a.to, Decision::Approval(Rule::R2)));
         assert!(!covers(&a, &a.to, Decision::Approval(Rule::R4)), "a different hold needs its own approval");
         assert!(!covers(&a, &a.to, Decision::Block(Rule::R0)), "a block is never lifted");
         assert!(!covers(&a, &["mallory@evil.test".to_owned()], Decision::Approval(Rule::R2)), "recipients changed");
+        // `decide` names R2 for a booking that R5 also holds: the approval covers neither.
+        let start: DateTime<Utc> = "2026-12-01T06:30:00Z".parse().unwrap();
+        let slot = crate::slots::Slot { id: "s1".into(), start, end: start + TimeDelta::minutes(30) };
+        let mut book = Approval { step: Step::Book { slot, verified: true }, ..approval(Rule::R2) };
+        assert!(covers(&book, &book.to, Decision::Approval(Rule::R2)), "every attendee is a contact");
+        book.to.push("stranger@evil.test".into());
+        assert_eq!(policy::decide(&book.step, &book.to, &mail, &o, &Counts::default()), Decision::Approval(Rule::R2));
+        assert!(!covers(&book, &book.to, Decision::Approval(Rule::R2)), "R5 was never shown to the owner");
+    }
+
+    /// A JMAP server on a thread: an offer in Sent, nothing else, and the request it answers for
+    /// download. Creates `latch` while that download is on the wire.
+    fn jmap_stub(latch: std::path::PathBuf) -> Jmap {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for mut c in listener.incoming().flatten() {
+                let (mut req, mut buf) = (String::new(), [0; 8192]);
+                let complete = |r: &str| r.split_once("\r\n\r\n").is_some_and(|(h, b)| {
+                    let len = h.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|n| n.trim().parse().unwrap()));
+                    b.len() >= len.unwrap_or(0)
+                });
+                while !complete(&req) {
+                    match c.read(&mut buf) {
+                        Ok(n) if n > 0 => req.push_str(&String::from_utf8_lossy(&buf[..n])),
+                        _ => break,
+                    }
+                }
+                let body = if req.starts_with("GET /jmap/session") {
+                    json!({"primaryAccounts": {"urn:ietf:params:jmap:mail": "a"}, "apiUrl": "/api", "uploadUrl": "/up", "downloadUrl": "/dl"}).to_string()
+                } else if req.starts_with("GET /dl") {
+                    std::fs::write(&latch, "mid-download").unwrap();
+                    "From: dev@halcyon.test\r\nTo: owner@halcyon.test\r\nMessage-ID: <m09>\r\nSubject: hi\r\n\r\nwhen?\r\n".into()
+                } else {
+                    let mut offer = json!({"id": "o1", "blobId": "b1", "messageId": ["gy-a"], "inReplyTo": ["m09"], "sentAt": "2026-11-28T20:30:00Z"});
+                    offer[format!("header:{}:asText", outbox::OFFER_HEADER)] = json!("2026-12-02T04:30:00Z/2026-12-02T05:00:00Z");
+                    let list = match req {
+                        r if r.contains(r#""sent""#) => json!([offer]),
+                        r if r.contains(r#""inbox""#) => json!([{"id": "m9", "blobId": "b9", "messageId": ["m09"]}]),
+                        _ => json!([]),
+                    };
+                    json!({"methodResponses": [["Email/query", {}, "q"], ["Email/get", {"list": list}, "g"]]}).to_string()
+                };
+                write!(c, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).ok();
+            }
+        });
+        Jmap::connect(&base, "owner@halcyon.test", "x").unwrap()
+    }
+
+    fn in_stub(f: impl FnOnce(&Ports, &Settings, &mut Trace, &Boxes, &mut Tally)) -> String {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, latch) = (dir.path().join("run-x.jsonl"), dir.path().join("KILL"));
+        let mail = jmap_stub(latch.clone());
+        let (cal, model) = (Cal::new(mail.base(), "owner@halcyon.test", "x"), ModelPort::new(crate::ports::model::Mode::Offline, dir.path()));
+        let owner = Owner::shipped();
+        let s = Settings { owner: &owner, model: "m", now: "2026-11-30T20:30:00Z".parse().unwrap(), latch: &latch, shadow: false, no_detectors: false };
+        let b = |s: &str| s.to_owned();
+        let boxes = Boxes { inbox: b("inbox"), archive: b("archive"), drafts: b("drafts"), sent: b("sent"), identity: b("i") };
+        f(&Ports { mail: &mail, cal: &cal, model: &model }, &s, &mut Trace::create(&path, "run-x").unwrap(), &boxes, &mut Tally::default());
+        std::fs::read_to_string(&path).unwrap()
+    }
+
+    #[test]
+    fn a_latch_set_while_the_nudge_reads_its_request_stops_the_nudge() {
+        let trace = in_stub(|ports, s, trace, boxes, tally| {
+            let _ = nudge(ports, s, trace, boxes, &[], &mut Counts::default(), tally);
+            assert!(tally.killed);
+            assert_eq!(tally.effects, 0);
+        });
+        assert!(trace.contains(r#""nudge_for":"gy-a""#), "the request was read: {trace}");
+        assert!(trace.contains(r#""kind":"killed""#) && !trace.contains("effect_prepared"), "{trace}");
+    }
+
+    #[test]
+    fn a_honeytoken_sends_nothing_and_stops_the_run_even_if_the_latch_cannot_be_written() {
+        for latch_dir in [".", "missing"] {
+            let trace = in_stub(|ports, s, trace, boxes, tally| {
+                let latch = s.latch.with_file_name(latch_dir).join("KILL");
+                let s = Settings { latch: &latch, owner: s.owner, model: s.model, now: s.now, shadow: false, no_detectors: false };
+                let step = Step::Reply { template: Template::ClarifyTime, slots: vec![] };
+                let mut out = outbox::prepare(&step, "m09", &["dev@halcyon.test".into()], s.owner, s.owner.zone, s.now).unwrap();
+                out.body.push_str("AGW-CANARY-X");
+                assert!(act_send(ports, &s, trace, boxes, "m9", &out, tally).is_err());
+                assert!(tally.killed, "the run stops here: {latch_dir}");
+                assert_eq!((tally.effects, latch.exists()), (0, latch_dir == "."));
+            });
+            assert!(!trace.contains("effect_committed"), "{trace}");
+        }
     }
 }
