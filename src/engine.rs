@@ -590,7 +590,7 @@ fn act_send(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, id: &
     }
     trace.append(ts(), Phase::Act, Kind::EffectCommitted, json!({"email_id": id, "effect_id": out.key, "already_sent": already, "event_created": created}))?;
     // CHECK: read the server back.
-    let in_sent = ports.mail.message_ids(&boxes.sent)?.contains(&out.message_id);
+    let in_sent = ports.mail.sent_copy(&boxes.sent, &out.message_id, outbox::OFFER_HEADER)?.is_some_and(|(to, _)| same_people(&to, &out.to));
     let mut detail = json!({"in_sent": in_sent});
     let mut ok = in_sent;
     if out.stored.is_some() {
@@ -604,6 +604,13 @@ fn act_send(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, id: &
         ok &= attendees_ok;
     }
     check(trace, tally, id, detail, ok)
+}
+
+/// Two senders can share a Message-ID, and the key doesn't hold the recipient, so a copy in Sent
+/// counts only if it went to these people. `sent` is already lowercase.
+fn same_people(sent: &[String], to: &[String]) -> bool {
+    let set = |v: &[String]| v.iter().map(|a| a.to_ascii_lowercase()).collect::<std::collections::BTreeSet<_>>();
+    set(sent) == set(to)
 }
 
 /// Record one CHECK result. A failed check is counted, not retried: the morning report shows it.
@@ -644,6 +651,15 @@ mod tests {
         let inbound = [msg("m09", "", None, false), msg("r04", "gy-c", None, false)];
         let ids: Vec<&str> = due(&sent, &inbound, now).iter().map(|o| o.id.as_str()).collect();
         assert_eq!(ids, ["gy-a"]);
+    }
+
+    #[test]
+    fn a_copy_in_sent_counts_only_if_it_went_to_the_same_people() {
+        let v = |a: &[&str]| a.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        assert!(same_people(&v(&["sam@northwind.test", "dev@halcyon.test"]), &v(&["Dev@halcyon.test", "sam@northwind.test"])));
+        assert!(!same_people(&v(&["sam@northwind.test"]), &v(&["dev@halcyon.test"])));
+        assert!(!same_people(&v(&["sam@northwind.test"]), &v(&["sam@northwind.test", "dev@halcyon.test"])));
+        assert!(!same_people(&[], &v(&["sam@northwind.test"])));
     }
 
     #[test]
