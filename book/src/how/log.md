@@ -30,13 +30,13 @@ line 1  {seq:1, prev_hash:a1f3..,  hash:7c02..}   calendar_read
 line 2  {seq:2, prev_hash:7c02..,  hash:e9b4..}   mail_read
 ```
 
-Change one byte of line 40 and line 40's hash is wrong. Fix that hash and line 41's `prev_hash` no longer matches. You'd have to rewrite every line from 40 to the end, and the head hash printed at the end of the run, and committed with the evidence, would still differ.
+Change one value on line 40 and line 40's hash is wrong. Fix that hash and line 41's `prev_hash` no longer matches. You'd have to rewrite every line from 40 to the end, and the head hash printed at the end of the run, and committed with the evidence, would still differ.
 
 `graveyard verify <trace>` walks the file and stops at the first break:
 
 | Change | Where `verify` stops | Test (`tests/log_verify.rs`) |
 |---|---|---|
-| One byte edited | that line: hash does not match | `an_edited_line_fails` |
+| A value edited | that line: hash does not match | `an_edited_line_fails` |
 | A line dropped | the next line: `seq` skips | `a_dropped_line_fails` |
 | Two lines swapped | the first of them: `seq` out of order | `reordered_lines_fail` |
 | Edited and rehashed | the next line: `prev_hash` differs | `a_rehashed_edit_still_fails_on_the_next_line` |

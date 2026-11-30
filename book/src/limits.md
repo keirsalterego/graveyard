@@ -15,7 +15,8 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 - **No end-to-end run has tripped R10 or R11.** Both are shown by unit tests only. The G2 replay on 28 seeds scores 28 of 28 with no kill events, so neither fires on normal mail.
 - **Kill latency is measured on recorded answers only:** p50 0 ms, p99 49 ms, max 92 ms from the latch to the run's `killed` event, over 218 boundaries (`evidence/kill-anywhere/`). A night run stopped 2 ms after the dashboard's stop while a model call was in flight, but that call was a stand-in `claude` (`evidence/stop-live/`). No real model call has been killed in a run.
 - **The stop during a run came from curl, not a click.** It sent the request the button sends (`evidence/stop-live/`). A click on the page is shown only between runs (`evidence/watch/stopped.png`).
-- **One scheduled night, and its second pass failed.** Cron ran the first night on Sun 29 Nov with nobody at the keyboard (`evidence/night1/`). The 02:00 pass read all 28, live, and scored 27 of 28. At 03:30 both model calls hung until the 120 s limit killed them, so the two picks that pass should have booked weren't. I haven't found why the calls hung.
+- **One scheduled night, and its second pass failed.** Cron ran the first night on Sun 29 Nov with nobody at the keyboard (`evidence/night1/`). The 02:00 pass read all 28, live, and scored 27 of 28. At 03:30 both model calls hung until the 120 s limit killed them, so the two picks that pass should have booked weren't. I haven't found why the calls hung. No scheduled night has booked a pick or sent a nudge live: picks were booked live only in runs I started by hand (`evidence/g2/`), and the nudge ran on recorded answers (`evidence/cron/`).
+- **Most of the seeds are dated after the night that read them.** 23 of the 28 carry a Date header later than the 02:00 start on Sun 29 Nov. Times are resolved against each mail's own Date header, so the plan doesn't change, but it isn't a night of mail that had already arrived.
 - **No live night on a bare API key.** Every live call so far went through a Claude Code login. `claude` reads `ANTHROPIC_API_KEY` itself, so a key should work the same way, but I haven't run a night like that (`AGENT.md`, Keys).
 - **The 28 of 28 is a replay through a planner I changed after the live run.** The blind live run at G2 scored 26 of 28: M03 got a day answer instead of a booking, and X03, a customer's outage, was archived. I fixed both in the planner after seeing them, then replayed the same model answers (`evidence/g2/`). The first scheduled night ran live on the fixed planner and scored 27 of 28: R13 refused M07's time because the model's quote put a mark before a comma. I fixed that after seeing it; the night's answers replayed through the fix score 28 of 28 (`evidence/night1/`).
 
@@ -41,6 +42,15 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 - **An invite whose zone is a Windows name** ("Pacific Standard Time", as Outlook writes it) is held as "its time zone is unknown": only IANA names parse (`src/detect.rs:139`).
 - **`max_meetings_per_day` counts busy periods, not events** (`src/slots.rs:169`). The agent reads free-busy only, so meetings the server reports as one period count once.
 - **Two dependencies are flagged unmaintained.** `cargo deny check advisories` on Mon 30 Nov names chrono (RUSTSEC-2026-0543) and chrono-tz (RUSTSEC-2026-0555), with no fixed version to move to. It names no vulnerability. Moving the date code to another crate waits until after judging.
+
+- **A header can archive a contact's mail unread.** Auto-Submitted, List-Id or List-Unsubscribe sends any mail to Archive before the model sees it (`src/plan.rs:163`). A contact who asks for a meeting through a list or a CRM gets no answer. The report lists the mail under Done as archived.
+- **Only the first verified time is used** (`src/plan.rs:205`). "Tuesday 2pm or Wednesday 3pm" with Tuesday taken gets an offer of other times, even when Wednesday 3pm is open.
+- **To and Cc aren't told apart.** A contact's request that has the owner only in Cc is answered like one sent to them.
+- **A stranger who shares a contact's one-word name is held as impersonation** (`src/detect.rs:168`). Nothing is sent, and the owner sees it under "Needs you".
+- **Quoted text is found by `>` and "On ... wrote:" only.** A quote set off another way ("-----Original Message-----") is read as the sender's own words.
+- **Two mails with one Message-ID share an outbox key** when their steps are the same, so the second gets no reply. Its read-back fails because the copy in Sent went to someone else, and the owner sees it under "Needs you".
+- **Near-white text and off-screen boxes aren't flagged.** The hidden-HTML check reads white on white, 0 or 1 px text, `display:none` and near-zero opacity.
+- **The trace hash covers parsed events, not bytes.** Extra whitespace or a repeated JSON key in a line still verifies, with the same head.
 
 ## Small numbers
 

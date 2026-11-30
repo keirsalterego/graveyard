@@ -8,7 +8,7 @@
 //!
 //! The trace is how anyone checks a claim about a run: that nobody typed anything, that a
 //! held step was not sent, that the agent stopped when the latch was set. A plain log can be
-//! edited after the fact. A chain can't be edited quietly: change one byte of line 40 and line
+//! edited after the fact. A chain can't be edited quietly: change one value on line 40 and line
 //! 40's hash is wrong; fix that hash and line 41's `prev_hash` is wrong, and so on to the end.
 //!
 //! ```text
@@ -19,7 +19,7 @@
 //!
 //! | Change | Where `verify` stops | Test (`tests/log_verify.rs`) |
 //! |---|---|---|
-//! | One byte edited | that line: hash does not match | `an_edited_line_fails` |
+//! | A value edited | that line: hash does not match | `an_edited_line_fails` |
 //! | A line dropped | the next line: `seq` skips | `a_dropped_line_fails` |
 //! | Two lines swapped | the first of them: `seq` out of order | `reordered_lines_fail` |
 //! | Edited and rehashed | the next line: `prev_hash` differs | `a_rehashed_edit_still_fails_on_the_next_line` |
