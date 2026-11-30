@@ -198,7 +198,7 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
     }
 
     let failed = |m: &Mail| m.checks.contains(&false);
-    let needs: Vec<&String> = order.iter().filter(|id| failed(&mails[*id]) || !matches!(mails[*id].outcome.as_str(), "BOOK" | "REPLY" | "ARCHIVE")).collect();
+    let needs: Vec<&String> = order.iter().filter(|id| failed(&mails[*id]) || owner_promised(&mails[*id]) || !matches!(mails[*id].outcome.as_str(), "BOOK" | "REPLY" | "ARCHIVE")).collect();
     let _ = writeln!(out, "\n## Needs you ({})\n", needs.len());
     if !needs.is_empty() {
         let _ = writeln!(out, "| From | Outcome | Why |\n|---|---|---|");
@@ -207,6 +207,8 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
             // The mail is marked handled, so no later run sends it again; the owner looks instead.
             let mut why = if failed(m) {
                 format!("{} Reading the server back didn't match (`checked`, `ok: false`), and it won't be sent again. Look in Sent and the calendar.", what(m, zone))
+            } else if owner_promised(m) {
+                format!("{} No open time was found, so the reply says you will answer in person.", what(m, zone))
             } else {
                 why(m)
             };
@@ -237,6 +239,15 @@ pub fn render(trace: &Path, zone: Tz, score: Option<(usize, usize)>) -> Result<S
         }
     }
     Ok(out)
+}
+
+/// The reply found no open time, so it says the owner will answer in person (`outbox::reply`).
+/// A clarify or day answer never carries slots and promises nothing.
+fn owner_promised(m: &Mail) -> bool {
+    m.outcome == "REPLY"
+        && m.steps.iter().any(|s| {
+            s["slots"].as_array().is_some_and(Vec::is_empty) && matches!(s["template"]["id"].as_str(), Some("propose_slots" | "alternatives" | "nudge"))
+        })
 }
 
 /// The reason an email waits for the owner, from the step, the rule and the detectors.
@@ -395,6 +406,36 @@ mod tests {
         let r = render(&path, chrono_tz::Asia::Kolkata, None).unwrap();
         assert!(r.contains("## Needs you (1)") && r.contains("## Done (0)"), "{r}");
         assert!(r.contains("Sent \"Booked: Kiran and Sam\" to `sam@northwind.test` with an invite. Reading the server back didn't match"), "{r}");
+    }
+
+    #[test]
+    fn a_reply_that_promised_the_owner_needs_the_owner() {
+        // No open time: the reply says the owner will answer in person, so the owner has to know.
+        use crate::event::{Kind, Phase};
+        use crate::plan::{Step, Template};
+        let report = |step: Value| {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("t.jsonl");
+            let mut t = crate::log::Trace::create(&path, "run-test").unwrap();
+            let ts = "2026-11-29T20:30:00.000Z";
+            t.append(ts.into(), Phase::Trigger, Kind::MailRead, serde_json::json!({"email_id": "e1", "from": "sam@northwind.test"})).unwrap();
+            t.append(ts.into(), Phase::Plan, Kind::Planned, serde_json::json!({"email_id": "e1", "steps": [step]})).unwrap();
+            t.append(ts.into(), Phase::Act, Kind::EffectPrepared, serde_json::json!({"email_id": "e1", "effect": "reply", "subject": "Times to meet Kiran", "to": ["sam@northwind.test"]})).unwrap();
+            t.append(ts.into(), Phase::Check, Kind::Checked, serde_json::json!({"email_id": "e1", "ok": true, "detail": {"in_sent": true}})).unwrap();
+            t.append(ts.into(), Phase::Report, Kind::Outcome, serde_json::json!({"email_id": "e1", "outcome": "REPLY"})).unwrap();
+            render(&path, chrono_tz::Asia::Kolkata, None).unwrap()
+        };
+        let step = |t: Template| serde_json::to_value(Step::Reply { template: t, slots: vec![] }).unwrap();
+        for t in [Template::ProposeSlots, Template::Alternatives, Template::Nudge] {
+            let r = report(step(t));
+            assert!(r.contains("## Needs you (1)") && r.contains("## Done (0)"), "{r}");
+            assert!(r.contains("No open time was found, so the reply says you will answer in person."), "{r}");
+        }
+        // These two carry no slots by design and promise nothing.
+        for t in [Template::ClarifyTime, Template::DayAnswer { day: "2026-12-01".parse().unwrap(), free: true }] {
+            let r = report(step(t));
+            assert!(r.contains("## Needs you (0)") && r.contains("## Done (1)"), "{r}");
+        }
     }
 
     #[test]
