@@ -78,6 +78,8 @@ Credential and network:
 
 - It reads only the trace, so it can't show something the run didn't record.
 - Sender text is written with `textContent` only, and the page sends CSP `default-src 'self'`. `src/watch.rs:62`. Test: `watch::tests::the_page_is_local_only_and_never_writes_html_from_data`.
+- It binds 127.0.0.1 unless `GRAVEYARD_WATCH_BIND` names another address; the README's Docker line sets it to 0.0.0.0 inside the container and publishes the port on the host's 127.0.0.1 only. `src/main.rs:239`.
+- The trace records a model call when it returns, so during a call the page still shows the mail being read.
 - Requests with any Host other than `127.0.0.1:<port>` or `localhost:<port>` get 403, which stops DNS rebinding. `src/watch.rs:108`. Test: `watch::tests::a_foreign_host_gets_403`.
 - `POST /kill` has no Origin check, so another page open in the same browser could press stop. That route can only set the latch; no route clears it, starts a run or sends anything. `src/watch.rs:120`.
 - Each run also writes a morning report rebuilt from the trace alone. `src/report.rs`. Test: `report::tests::the_committed_g1_trace_renders_every_email`.

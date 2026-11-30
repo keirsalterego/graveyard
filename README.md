@@ -111,17 +111,19 @@ It delivers the file to the owner's inbox on the sandbox `make judge` left up an
 
 ## Watch it and stop it
 
-The live view and the stop button come from the same image. On Linux, in a second terminal:
+The live view and the stop button come from the same image, so run `make judge` once first to build it. Then, in a second terminal:
 
 ```
-docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD/traces:/work/traces" graveyard:local watch --latch traces/KILL
+docker run --rm --init -p 127.0.0.1:7777:7777 -e GRAVEYARD_WATCH_BIND=0.0.0.0 -u "$(id -u):$(id -g)" -v "$PWD/traces:/work/traces" graveyard:local watch --latch traces/KILL
 ```
 
-Open http://127.0.0.1:7777 and run `make judge` in the first terminal: the page follows the run as it writes its trace. Press "Stop the agent" during the run, or after it. The run stops before its next mail or effect, and every run after that refuses to start until you clear the latch:
+Open http://127.0.0.1:7777 and run `make judge` again in the first terminal: the page follows the run as it writes its trace, and ends on the trap-pack pass, the last trace `make judge` writes (4 mails, no model call). Press "Stop the agent" during the run, or after it. The run stops before its next mail or effect, and every run after that refuses to start until you clear the latch:
 
 ```
-docker compose --profile judge run --rm -T agent kill --clear --latch traces/KILL
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/traces:/work/traces" graveyard:local kill --clear --latch traces/KILL
 ```
+
+Ctrl-C ends the page. Inside the container it listens on every address so Docker can publish the port; `-p 127.0.0.1:` keeps it on your machine, and it still answers only to the Host `127.0.0.1:7777` or `localhost:7777`. Both lines were tested on Linux; they use nothing Docker Desktop on macOS lacks. To see the cron night from the video in the page: `mkdir -p traces/night1 && cp evidence/night1/run-20261128T203001.963Z.jsonl traces/night1/`, then the first line with `--traces traces/night1` added.
 
 With Rust installed, `cargo run -q -- watch` and `cargo run -q -- kill --clear` do the same on any OS ([Watching a run](https://keirsalterego.github.io/graveyard/using/live.html#watching-a-run)).
 

@@ -29,6 +29,7 @@ The owner's settings live in `config/owner.json`. The run records its SHA-256 in
 |---|---|---|
 | `GRAVEYARD_APP_PASSWORD` | `run`, `approve`, `probe-scope` | the agent's scoped app password; the only credential the agent holds |
 | `GRAVEYARD_JMAP_URL` | every command | the server's base URL; default `http://127.0.0.1:18080` |
+| `GRAVEYARD_WATCH_BIND` | `watch` | the address the page listens on; default `127.0.0.1`. Set it to `0.0.0.0` only inside a container whose port is published on 127.0.0.1 |
 | `OWNER_PASSWORD` | `seed`, `world`, `traffic` | the harness's full owner credential |
 | `PEER_PASSWORD` | `world` | reads the attacker's inbox for the snapshot |
 | `STALWART_ADMIN_PASSWORD` | `scripts/sandbox.sh` | sets up the server |

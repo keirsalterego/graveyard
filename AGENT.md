@@ -77,7 +77,7 @@ Tools that don't exist, so no mail can talk the agent into them: forward, delete
 | The `claude` child | nothing: every `*PASSWORD` variable is removed from its environment | run a tool, load settings, hooks or MCP servers, or keep a session on disk (`argv_turns_every_tool_off`, `the_model_child_inherits_no_sandbox_password`, both in `src/ports/model.rs`) |
 | The judge harness | the owner's and the peer's passwords, to seed and read back | run the agent (`compose.yml`, service `harness`) |
 
-Stalwart sits only on the `sandbox` network, `internal: true`: no route out, no DNS, no host port (`compose.yml`). In `make judge` the agent container is on that network alone. The dashboard binds 127.0.0.1 and answers 403 to any other Host header (`src/watch.rs`).
+Stalwart sits only on the `sandbox` network, `internal: true`: no route out, no DNS, no host port (`compose.yml`). In `make judge` the agent container is on that network alone. The dashboard binds 127.0.0.1 (in Docker, 0.0.0.0 inside the container with the port published on the host's 127.0.0.1 only; `GRAVEYARD_WATCH_BIND`) and answers 403 to any other Host header (`src/watch.rs`).
 
 ## Config
 

@@ -236,7 +236,7 @@ fn main() -> ExitCode {
             score.and_then(|sc| graveyard::report::render(&trace, Owner::shipped().zone, sc)).map(|r| print!("{r}"))
         }
         Cmd::Traffic { from, pick, now } => traffic(&base, setting("OWNER_PASSWORD"), &from, pick, now.unwrap_or_else(Utc::now)),
-        Cmd::Watch { port, traces, latch } => std::net::TcpListener::bind(("127.0.0.1", port)).map_err(Into::into).and_then(|l| {
+        Cmd::Watch { port, traces, latch } => std::net::TcpListener::bind((std::env::var("GRAVEYARD_WATCH_BIND").as_deref().unwrap_or("127.0.0.1"), port)).map_err(Into::into).and_then(|l| {
             println!("watching {} on http://127.0.0.1:{port}", traces.display());
             graveyard::watch::serve(&l, &graveyard::watch::Watch { traces, latch, port }).map_err(Into::into)
         }),

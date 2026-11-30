@@ -45,7 +45,7 @@ cargo run -q -- watch            # http://127.0.0.1:7777
 
 The page follows the newest trace in `traces/` as it is written: the current email and phase, a row per email with its policy decision, the tool calls newest first, cost so far, human inputs and elapsed time. It reads only the trace, so it can't show anything the audit trail doesn't hold.
 
-It binds to 127.0.0.1 only, refuses any request whose Host header isn't `127.0.0.1:<port>` or `localhost:<port>`, and writes sender text with `textContent` only, under CSP `default-src 'self'`. Screenshots are in [Live monitoring](../proof/watch.md).
+It binds to 127.0.0.1 unless `GRAVEYARD_WATCH_BIND` names another address (the README's Docker line uses 0.0.0.0 inside the container and publishes the port on 127.0.0.1 only), refuses any request whose Host header isn't `127.0.0.1:<port>` or `localhost:<port>`, and writes sender text with `textContent` only, under CSP `default-src 'self'`. Screenshots are in [Live monitoring](../proof/watch.md).
 
 ## Stopping a run
 
