@@ -259,7 +259,7 @@ impl ModelPort {
         let stderr = drain(Box::new(child.stderr.take().expect("stderr is piped")));
         // Kill L1: poll the latch and the deadline every 10 ms while the call runs.
         let status = loop {
-            if let Some(status) = child.try_wait()? {
+            if stdout.is_finished() && stderr.is_finished() && let Some(status) = child.try_wait()? {
                 break status;
             }
             let killed = kill::latched(&self.latch);
@@ -445,6 +445,32 @@ mod tests {
             .with_timeout(Duration::from_secs(2)); // a slow runner must reach the echo before the kill
         let r = port.call(&req(&schema, "x"));
         assert!(matches!(&r, Err(ModelError::Timeout { stderr, .. }) if stderr.contains("retrying in 30 s")), "{r:?}");
+    }
+
+    #[test]
+    fn a_child_that_outlives_claude_and_holds_the_pipe_is_killed_too() {
+        // claude exits at once; what it started keeps stdout open, so the read would wait on it.
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("fake-left-a-child");
+        std::fs::write(&bin, "#!/bin/sh\ncat >/dev/null\nsleep 20 &\nexit 0\n").unwrap();
+        std::fs::set_permissions(&bin, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let latch = dir.path().join("KILL");
+        let port = |t| ModelPort::new(Mode::Live, dir.path().join("rec")).with_bin(bin.display().to_string()).with_latch(&latch).with_timeout(t);
+        let schema = json!({"type": "object"});
+        let start = Instant::now();
+        let r = port(Duration::from_secs(1)).call(&req(&schema, "x"));
+        assert!(matches!(r, Err(ModelError::Timeout { .. })), "{r:?}");
+        let setter = {
+            let latch = latch.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(500));
+                crate::kill::set(&latch, "test").unwrap();
+            })
+        };
+        let r = port(Duration::from_secs(15)).call(&req(&schema, "x"));
+        setter.join().unwrap();
+        assert!(matches!(r, Err(ModelError::Killed)), "{r:?}");
+        assert!(start.elapsed() < Duration::from_secs(10), "took {:?}", start.elapsed());
     }
 
     #[test]
