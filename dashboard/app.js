@@ -107,7 +107,7 @@ function onEvent(ev) {
       say("Reading the owner's calendar.");
       break;
     case "mail_read":
-      s.read += 1;
+      if (!d.nudge_for) s.read += 1; // a nudge rereads an offer's mail; the run's tally doesn't count it
       m.from = d.from || "(no From)";
       m.cells.from.textContent = m.from;
       call(ev.seq, "Read mail from " + m.from);

@@ -23,7 +23,7 @@ fail() { echo "judge: FAIL: $*" >&2; exit 1; }
 
 mkdir -p traces reports
 echo "judge: build the agent image (commit ${GRAVEYARD_COMMIT:0:7}, dirty $GRAVEYARD_DIRTY)"
-dc build -q agent
+dc build agent
 
 scripts/sandbox.sh
 # sandbox.sh wrote fresh passwords to .env; compose reads them from there for interpolation.

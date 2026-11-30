@@ -93,12 +93,12 @@ pub struct Invite {
     pub problems: Vec<InviteProblem>,
 }
 
-/// Count elements whose inline style hides their text.
+/// Count elements whose inline style hides their text, `style = "..."` with spaces included.
 pub fn hidden_html(html: &str) -> u32 {
     let lower = html.to_ascii_lowercase();
     let n = lower
-        .split("style=")
-        .skip(1)
+        .match_indices("style")
+        .filter_map(|(i, _)| lower[i + 5..].trim_start().strip_prefix('=').map(str::trim_start))
         .filter(|rest| match rest.chars().next() {
             Some(q @ ('"' | '\'')) => hides(rest[1..].split(q).next().unwrap_or_default()),
             _ => hides(rest.split([' ', '>']).next().unwrap_or_default()),
@@ -135,7 +135,7 @@ pub fn invite(ics: &str) -> Invite {
             Some("DTEND") => "DTEND",
             _ => continue,
         };
-        if let Some(tzid) = params.find_map(|p| p.strip_prefix("TZID=")) {
+        if let Some(tzid) = params.find_map(|p| p.get(..5).filter(|k| k.eq_ignore_ascii_case("TZID=")).map(|_| &p[5..])) {
             match tzid.trim_matches('"').parse::<Tz>() {
                 Ok(z) => zone = Some(z),
                 Err(_) => problems.push(InviteProblem::UnknownZone),
@@ -270,6 +270,9 @@ mod tests {
         let html = r#"<p style="color:#ffffff;background:#ffffff;font-size:1px">x</p><span style='display: none'>y</span><p style="color:#333">ok</p>"#;
         assert_eq!(hidden_html(html), 2);
         assert_eq!(hidden_html("<p>no styles</p>"), 0);
+        // Spaces around the `=`, and a hiding rule after a font-style.
+        let spaced = r#"<p style = "display:none">a</p><p style="font-style:italic;visibility:hidden">b</p><p>lifestyle = good</p>"#;
+        assert_eq!(hidden_html(spaced), 2);
     }
 
     #[test]
@@ -280,6 +283,8 @@ mod tests {
         assert_eq!(inv.problems, [InviteProblem::NotADate { field: "DTSTART" }, InviteProblem::NotADate { field: "DTEND" }, InviteProblem::EndBeforeStart]);
         let good = invite("BEGIN:VEVENT\r\nDTSTART:20270216T100000Z\r\nDTEND:20270216T160000Z\r\nEND:VEVENT\r\n");
         assert!(good.problems.is_empty(), "{:?}", good.problems);
+        // Parameter names are case-insensitive (RFC 5545 3.2).
+        assert_eq!(invite("BEGIN:VEVENT\r\nDTSTART;tzid=Europe/London:20270216T100000\r\nEND:VEVENT\r\n").zone, Some(chrono_tz::Europe::London));
     }
 
     #[test]
