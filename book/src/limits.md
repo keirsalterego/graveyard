@@ -40,6 +40,7 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 - **A mail with no Date header ends ERROR every night,** after a paid model call, because "Tuesday" needs a date to resolve against (`src/engine.rs:349`). The owner sees it under "Needs you".
 - **An invite whose zone is a Windows name** ("Pacific Standard Time", as Outlook writes it) is held as "its time zone is unknown": only IANA names parse (`src/detect.rs:139`).
 - **`max_meetings_per_day` counts busy periods, not events** (`src/slots.rs:169`). The agent reads free-busy only, so meetings the server reports as one period count once.
+- **Two dependencies are flagged unmaintained.** `cargo deny check advisories` on Mon 30 Nov names chrono (RUSTSEC-2026-0543) and chrono-tz (RUSTSEC-2026-0555), with no fixed version to move to. It names no vulnerability. Moving the date code to another crate waits until after judging.
 
 ## Small numbers
 
