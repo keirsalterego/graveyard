@@ -487,7 +487,7 @@ fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
     if let Some(e) = error {
         bail!("run stopped: {e}");
     }
-    if tally.killed {
+    if tally.killed || kill::latched(&o.latch) {
         bail!("stopped by the kill latch; the rest waits until `graveyard kill --clear`");
     }
     if tally.budget_reached {

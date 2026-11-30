@@ -271,7 +271,7 @@ fn why(m: &Mail) -> String {
         ));
     }
     if let Some(e) = &m.error {
-        parts.push(format!("Error: {}", e.replace('|', "\\|").replace('\n', " ")));
+        parts.push(format!("Error: {}", code(&e.replace('\n', " "))));
     }
     for w in &m.warnings {
         if w["kind"] == "hidden_html" {
@@ -351,7 +351,7 @@ fn what(m: &Mail, zone: Tz) -> String {
     parts.join(" ")
 }
 
-/// An address or domain as inline code, so markdown in a header can't render.
+/// Text from a header or an error as inline code, so markdown in it can't render.
 fn code(s: &str) -> String {
     format!("`{}`", s.replace('`', "'").replace('|', "\\|"))
 }
@@ -408,6 +408,8 @@ mod tests {
     fn a_run_whose_calls_all_failed_claims_no_records() {
         let r = render(Path::new("evidence/night1/run-20261128T220001.257Z.jsonl"), chrono_tz::Asia::Kolkata, None).unwrap();
         assert!(r.contains("Read 2 emails. 0 model calls (nothing spent), 0 effects, 0 failed checks, 2 errors."), "{r}");
+        // An error can carry claude's stderr, so it renders as code, not markdown.
+        assert!(r.contains("Error: `model call passed its 120 s limit and was killed`"), "{r}");
     }
 
     #[test]

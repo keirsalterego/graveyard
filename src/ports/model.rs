@@ -161,8 +161,8 @@ pub enum ModelError {
     Missing { digest: String },
     #[error("model call stopped by the kill latch")]
     Killed,
-    #[error("model call passed its {secs} s limit and was killed")]
-    Timeout { secs: u64 },
+    #[error("model call passed its {secs} s limit and was killed; claude stderr: {stderr}")]
+    Timeout { secs: u64, stderr: String },
     #[error("the model is offline (--model-mode offline)")]
     Offline,
 }
@@ -268,7 +268,7 @@ impl ModelPort {
                 // group exists until we reap the leader below, so the id cannot be reused.
                 let _ = rustix::process::kill_process_group(group, Signal::KILL);
                 child.wait()?;
-                return Err(if killed { ModelError::Killed } else { ModelError::Timeout { secs: self.timeout.as_secs() } });
+                return Err(if killed { ModelError::Killed } else { ModelError::Timeout { secs: self.timeout.as_secs(), stderr: left_stderr(stderr) } });
             }
             std::thread::sleep(Duration::from_millis(10));
         };
@@ -277,8 +277,8 @@ impl ModelPort {
         let out = std::process::Output { status, stdout: join(stdout)?, stderr: join(stderr)? };
         let latency_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
         if !out.status.success() {
-            let stderr = String::from_utf8_lossy(&out.stderr);
-            let tail: String = stderr.chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect();
+            // claude's own message is at the end of what it wrote.
+            let tail = tail(&out.stderr);
             return Err(ModelError::Exit { code: out.status.code(), stderr: tail });
         }
         let v: Value = serde_json::from_slice(&out.stdout).map_err(|e| ModelError::BadOutput(e.to_string()))?;
@@ -303,6 +303,24 @@ impl ModelPort {
 /// `*PASSWORD` (`.env.example`); `ANTHROPIC_API_KEY` is not, so a key login still reaches `claude`.
 fn is_password(name: &std::ffi::OsStr) -> bool {
     name.to_string_lossy().ends_with("PASSWORD")
+}
+
+/// The last 400 characters of what claude wrote to stderr.
+fn tail(stderr: &[u8]) -> String {
+    let s = String::from_utf8_lossy(stderr);
+    s.chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect()
+}
+
+/// What a killed call wrote to stderr, so a timeout says why the call hung. Waits at most 100 ms
+/// for the pipe to close: a grandchild that left the process group could hold it open forever.
+fn left_stderr(drain: std::thread::JoinHandle<std::io::Result<Vec<u8>>>) -> String {
+    for _ in 0..10 {
+        if drain.is_finished() {
+            return drain.join().ok().and_then(Result::ok).map(|b| tail(&b)).unwrap_or_default();
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    "(still open after 100 ms)".into()
 }
 
 #[cfg(test)]
@@ -417,6 +435,16 @@ mod tests {
             .with_timeout(Duration::from_millis(200));
         let schema = json!({"type": "object"});
         assert!(matches!(port.call(&req(&schema, "x")), Err(ModelError::Timeout { .. })));
+        // A timeout keeps what claude said before it hung.
+        let bin = dir.path().join("fake-retrying");
+        std::fs::write(&bin, "#!/bin/sh\necho 'API error, retrying in 30 s' >&2\nexec sleep 300\n").unwrap();
+        std::fs::set_permissions(&bin, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let port = ModelPort::new(Mode::Live, dir.path().join("rec"))
+            .with_bin(bin.display().to_string())
+            .with_latch(dir.path().join("KILL"))
+            .with_timeout(Duration::from_millis(200));
+        let r = port.call(&req(&schema, "x"));
+        assert!(matches!(&r, Err(ModelError::Timeout { stderr, .. }) if stderr.contains("retrying in 30 s")), "{r:?}");
     }
 
     #[test]

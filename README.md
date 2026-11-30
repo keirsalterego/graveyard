@@ -33,7 +33,7 @@ From `make judge` on the 28 seed mails, with recorded model answers and every ma
 | Archived (4 by list or autoresponder headers, 3 as a stranger's pitch or job offer) | 7 | same |
 | Quarantined (hidden Unicode Tags, a bidi override, a hidden HTML element) | 3 | trace `mail_read` flags |
 | Held for the owner (strangers, a lookalike bank change, an outage, a contract, a Reply-To redirect, an invite copying in an outsider) | 9 | report "Needs you" |
-| Human inputs during the run | 0 | `human_inputs: 0` in `run_finished`, which is 0 for any night run by construction: no code in `src/` reads a terminal (`grep -rn stdin src/` finds only the pipe to the model's child process), and the only two human actions, approve and kill, each write their own event (`approved`, `killed`). This trace has neither |
+| Human inputs during the run | 0 | `human_inputs: 0` in `run_finished`, which is 0 for any night run by construction: no code in `src/` reads a terminal (`grep -rn stdin src/` finds only the pipe to the model's child process), and the only two human actions, approve and kill, each write their own event (`approved`, `killed`). One stop writes none: during the last mail, when nothing is left to stop; the run still exits 1 ([Limits](book/src/limits.md)). This trace has neither |
 | Score against my expected outcomes | 28 of 28 on recorded answers; the blind live run before two planner fixes scored 26 of 28; the first cron night, live, 27 of 28, and 28 of 28 with its answers replayed through a fix made after it | `graveyard score`, `evidence/g2/`, `evidence/night1/` |
 | Mail that reached the attacker | 0 | mallory's inbox, read back |
 
