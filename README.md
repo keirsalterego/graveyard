@@ -11,6 +11,7 @@ Entry for Agentware 2026, track Inbox & Calendar. Built in the event window: fir
 
 ![Night 1 at 02:01:47 IST, from its screen recording: the cron log on the left; on the right the live dashboard with 25 mails read, 18 model calls, $0.0125 spent and 0 human inputs](evidence/night1/0201.png)
 
+- **Video:** [2 min 26 s](https://youtu.be/dF3drPZLejA), captions on screen, no sound.
 - **Why it can be left alone:** the model has no tools and never picks a recipient, a time or a word of a reply. It reads one mail and fills a typed form; code checks that the words each time came from are in the mail's own text, takes the recipient from the headers, and sends fixed templates. A mail that fools the model still can't steer a send: of 11,013 arbitrary planner steps, the 1,325 let out each went to a contact in that mail's headers, with the footer and none of the planner's text (`tests/compromised_planner.rs`). With the model unplugged, 3 of the organizers' 4 trap mails are still held and nothing is sent (`make judge`).
 - **Try it:** `make judge`. Docker only, no key, about 40 s once the image is built, and exit 0 only if every check passes ([below](#try-it)).
 - **A real night:** cron ran it on Sun 29 Nov at 02:00 IST with nobody at the keyboard. 28 mails in 115 s for $0.0137 of Haiku, 0 human inputs, 27 of 28 right. Its 03:30 pass failed: both model calls hung and were killed at 120 s (`evidence/night1/`). The picture is that night's screen at 02:01:47.
