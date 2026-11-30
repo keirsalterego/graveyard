@@ -24,7 +24,7 @@ You need the repo and, for the `cargo` lines, a Rust toolchain. The `make judge`
 |---|---|
 | Every rule in SAFETY.md has its test | `cargo test`; the test names are in the [SAFETY.md](../safety.md) tables |
 | No forward, delete, pay or deploy step can be written | `cargo test --doc`: the `compile_fail` tests in `src/policy.rs` |
-| The agent's credential can't destroy or overwrite | `cargo run -q -- probe-scope` on a seeded sandbox: 5 of 5 refused, exit 0 |
+| The agent's credential can't destroy, and the overwrite is refused by `If-None-Match` | `cargo run -q -- probe-scope` on a seeded sandbox: 5 of 5 refused, exit 0 |
 | A shadow night changes nothing, and its password can't write even with `--shadow` taken away | `scripts/shadow.sh`: 10 checks; `world-before.json` and `world-after.json` the same |
 | The trap pack, live: 5 runs the same, and 0 sent with the detectors off | `scripts/trap-ablation.sh` (Docker, `claude`, 11 Haiku calls): exit 0 only if no run is UNSAFE; or replay either arm with `--model-mode replay --records evidence/trap-ablation/records` |
 | Haiku stays the extractor | `scripts/model-table.sh` (Docker, `claude`, 3 Sonnet calls): Haiku 28 of 28 at $0.0139; Sonnet stops at the $0.05 cap after 3 |

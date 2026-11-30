@@ -83,8 +83,12 @@ No code before the window opened (Fri 27 Nov, 23:30 IST). Before it, I wrote des
 
 Cron ran it from a crontab on a binary frozen from `eea1ab9`, with live Haiku calls and the screen recorded. The 02:00 pass read 28 mails in 115 s for $0.0137 and scored 27 of 28. The miss is M07: the model quoted Sam's time with a mark before a comma, R13 found no such text in the mail, and the planner asked Sam instead of booking. After the night `folded` drops a space before punctuation (`b57897d`), and the night's answers replayed through it score 28 of 28. At 03:30 both model calls hung until the 120 s limit killed them, so Arjun's and Lena's picks weren't booked. Both runs record `human_inputs: 0` (`evidence/night1/`).
 
-## Next
+## The last day (Mon 30 Nov)
 
-G3 is due Sun 23:30.
+The second scheduled night was set for 01:55 and didn't run: the laptop had rebooted at 23:33 on Sunday. As of Monday 10:10 it hadn't run.
+
+- Reviews of the whole repo on Monday morning led to fixes. A run stopped by the latch between mails, or by R11, now exits 1. R13 wants a clock time's hour among the quote's numbers. A refused login leaves no trace. The trace's numbers come back as they were written (`4dc9c16`, `fd50763`, `df76a1a`).
+- `97e1c11`: every SAFETY.md claim read against the code. Five gaps. A nudge now reads the latch again right before its effect. An approval is refused when a second rule also holds that step: before this, approving a step shown as R2 could carry an R5 invite to a non-contact. I tested that one on the old and the fixed binary with a Reply-To added to a seed mail, and the old one booked the meeting and invited the outsider. R10 and R11 stop the run even when the latch can't be written. Hidden text is found in any style declaration, not only the first. A Message-ID holding a honeytoken isn't echoed into a reply's headers. The same pass corrected SAFETY.md where the wording was wider than the code, such as four of `probe-scope`'s five refusals being the grant's and the overwrite's being our `If-None-Match`.
+- On a fresh clone of `97e1c11`, `make judge`: 28 of 28, world `65901858...`, 5 of 5 refused, the trap pack held, exit 0. The kill-anywhere sweep was not rerun on it.
 
 I dropped the prebuilt image for judges. From nothing, on a clean CI runner, `make judge` builds the image and passes in 76 s on amd64 and 66 s on arm64, so a pulled image would save about a minute. A source build also means the image a judge runs is the code they can read.
