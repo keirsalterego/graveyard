@@ -73,7 +73,7 @@ function mail(id) {
     const tr = el("tr");
     const cells = { from: el("td", "..."), step: el("td", ""), policy: el("td", ""), outcome: el("td", "") };
     tr.append(cells.from, cells.step, cells.policy, cells.outcome);
-    $("decisions").append(tr);
+    $("decisions").prepend(tr);
     s.mails.set(id, { tr, cells, from: "this mail" });
   }
   for (const m of s.mails.values()) m.tr.classList.remove("live");
