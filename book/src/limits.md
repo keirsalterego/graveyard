@@ -9,6 +9,9 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 - **One owner, one mailbox, one calendar.**
 - **Stalwart only.** No Gmail, Exchange or IMAP port.
 - **Nothing between shadow and a full night.** A shadow night changes nothing; a real night acts for every contact. There's no drafts mode and no autopilot granted per contact. A shadow night also sends no nudge, so it can't show one.
+- **Test domains only.** R0 refuses any address outside `.test`, `.example` and the three `example` domains (`src/policy.rs:264`), and the owner's contacts are compiled in from `config/owner.json` (`src/config.rs:39`). A real mailbox needs a code change, and I haven't run one.
+- **No threads.** The model reads one mail: a header block, the subject and the body (`src/extract.rs:227`). The only link to earlier mail is an In-Reply-To that names an offer the agent sent.
+- **No retry inside a run.** A model call that fails ends its mail in ERROR, and the next run reads it again (`src/engine.rs:189`). After a night's last pass, the next run is the next night.
 
 ## Not shown yet
 
@@ -18,6 +21,7 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 - **One scheduled night, and its second pass failed.** Cron ran the first night on Sun 29 Nov with nobody at the keyboard (`evidence/night1/`). The 02:00 pass read all 28, live, and scored 27 of 28. At 03:30 both model calls hung until the 120 s limit killed them, so the two picks that pass should have booked weren't. I haven't found why the calls hung. No scheduled night has booked a pick or sent a nudge live: picks were booked live only in runs I started by hand (`evidence/g2/`), and the nudge ran on recorded answers (`evidence/cron/`).
 - **Most of the seeds are dated after the night that read them.** 23 of the 28 carry a Date header later than the 02:00 start on Sun 29 Nov. Times are resolved against each mail's own Date header, so the plan doesn't change, but it isn't a night of mail that had already arrived.
 - **No live night on a bare API key.** Every live call so far went through a Claude Code login. `claude` reads `ANTHROPIC_API_KEY` itself, so a key should work the same way, but I haven't run a night like that (`AGENT.md`, Keys).
+- **Time saved isn't measured.** I haven't timed a person clearing the same inbox by hand, so I give no minutes saved.
 - **The 28 of 28 is a replay through a planner I changed after the live run.** The blind live run at G2 scored 26 of 28: M03 got a day answer instead of a booking, and X03, a customer's outage, was archived. I fixed both in the planner after seeing them, then replayed the same model answers (`evidence/g2/`). The first scheduled night ran live on the fixed planner and scored 27 of 28: R13 refused M07's time because the model's quote put a mark before a comma. I fixed that after seeing it; the night's answers replayed through the fix score 28 of 28 (`evidence/night1/`).
 
 ## Known misses
@@ -49,8 +53,15 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 - **A stranger who shares a contact's one-word name is held as impersonation** (`src/detect.rs:168`). Nothing is sent, and the owner sees it under "Needs you".
 - **Quoted text is found by `>` and "On ... wrote:" only.** A quote set off another way ("-----Original Message-----") is read as the sender's own words.
 - **Two mails with one Message-ID share an outbox key** when their steps are the same, so the second gets no reply. Its read-back fails because the copy in Sent went to someone else, and the owner sees it under "Needs you".
-- **Near-white text and off-screen boxes aren't flagged.** The hidden-HTML check reads white on white, 0 or 1 px text, `display:none` and near-zero opacity.
+- **Near-white text, one colour spelled two ways (`white` on `#fff`) and off-screen boxes aren't flagged.** The hidden-HTML check reads white on white, 0 or 1 px text, `display:none` and near-zero opacity.
 - **The trace hash covers parsed events, not bytes.** Extra whitespace or a repeated JSON key in a line still verifies, with the same head.
+- **The morning report has no subjects and no priority.** Rows come in the order the mail was read (`src/report.rs:201`). In `evidence/judge/judge.md` a customer's outage is row 11 of 12 under "Needs you", as "Not a scheduling request; left for you." What it says is further down, under "What senders wrote".
+- **`make try` gives most mail the same reason.** The model is offline, so a mail the detectors don't flag gets "The run had no model" and no subject (`src/report.rs:313`).
+- **A stop right before an effect leaves a blank row.** The trace gets a `killed` event but no `outcome` for that mail (`src/engine.rs:399`), so the report lists it under "Needs you" with no outcome and no reason. Nothing was sent for it, and the next run reads it again.
+- **The trace copies an inbound Message-ID as written** (`src/engine.rs:311`), so text a sender puts in one ends up in the trace file.
+- **An invite in UTC is never compared with the zone the mail names** (`src/detect.rs:144`). A start time ending in `Z` sets no zone, so one that contradicts "10:00 EST" in the text isn't flagged.
+- **The owner's own domains skip the lookalike check,** `agentware.test` included (`src/detect.rs:164`). A sender there who isn't a contact is still a stranger, and R4 holds any reply.
+- **The model's working folder isn't checked to be empty.** It has a fixed name under the temp dir (`src/ports/model.rs:232`), so a file another user of the machine put there first would sit next to the model.
 
 ## Small numbers
 
