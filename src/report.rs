@@ -2,7 +2,7 @@
 //!
 //! The owner wakes up and reads one page. It has to answer three questions fast: what needs me,
 //! what did the agent do, and can I trust it. The page is built from the trace alone, with no
-//! server, model or clock, so anyone can rebuild it from a committed trace and get the same file.
+//! server, model or clock, so anyone can rebuild it from a committed trace and get the same rows.
 //! If the report says something the trace doesn't, that is a bug in this file, and the test
 //! below would catch the common ones.
 //!

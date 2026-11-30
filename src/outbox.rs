@@ -17,10 +17,10 @@
 //! event      = /dav/cal/owner%40halcyon.test/default/<key>.ics
 //! ```
 //!
-//! The server is the record. A run that crashed after the send but before `effect_committed`
+//! The server is the record. A run that crashed after a reply's send but before `effect_committed`
 //! leaves no local state to repair: the next run builds the same key, finds the Message-ID in
 //! Sent and logs `already_sent: true`. `evidence/approve/` shows a second approval of the same
-//! step sending nothing.
+//! step sending nothing. A booking isn't covered: see `book/src/limits.md`.
 //!
 //! # Multi-turn scheduling
 //!

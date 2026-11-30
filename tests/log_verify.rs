@@ -95,3 +95,15 @@ fn create_refuses_an_existing_trace() {
     write_trace(&path, 1);
     assert!(Trace::create(&path, "run-test").is_err());
 }
+
+#[test]
+fn a_float_reads_back_to_the_same_hash() {
+    // A cost like this one parses back one bit off without serde_json's `float_roundtrip`, and the
+    // night's own trace would then fail `verify`.
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("t.jsonl");
+    let mut t = Trace::create(&path, "run-test").unwrap();
+    t.append("2026-11-29T20:30:00.000Z".into(), Phase::Trigger, Kind::MailRead, json!({"usd": 0.048903499999999996}))
+        .unwrap();
+    assert_eq!(verify(&path).unwrap().events, 1);
+}

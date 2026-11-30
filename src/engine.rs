@@ -549,8 +549,8 @@ fn act_archive(ports: &Ports, shadow: bool, trace: &mut Trace, boxes: &Boxes, id
 ///
 /// # Errors
 ///
-/// R10, or any server error. If the send happened and the error came after, the next attempt
-/// finds the Message-ID in Sent and sends nothing.
+/// R10, or any server error. If the send happened and the error came after, a retry of the same
+/// step finds the Message-ID in Sent and sends nothing. A later run plans a booking afresh.
 fn act_send(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, id: &str, out: &Outgoing, tally: &mut Tally) -> Result<()> {
     let ts = || Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
     let kind = if out.invite.is_some() { "book" } else { "reply" };
@@ -578,8 +578,8 @@ fn act_send(ports: &Ports, s: &Settings, trace: &mut Trace, boxes: &Boxes, id: &
     let already = ports.mail.message_ids(&boxes.sent)?.contains(&out.message_id);
     let mut created = None;
     if !already {
-        // Event first: if the send then fails, a rerun finds the event (If-None-Match keeps it
-        // from being written twice) and retries only the send.
+        // Event first: if the send then fails, a retry of the same step finds the event
+        // (If-None-Match keeps it from being written twice) and retries only the send.
         if let Some(ics) = &out.stored {
             created = Some(ports.cal.create(&out.key, ics)?);
         }

@@ -29,7 +29,9 @@ before=$(dc run --rm -T harness world --out traces/world-try-before.json)
 echo "try: seed ${#files[@]} mail into the owner's inbox"
 dc run --rm -T harness seed "${files[@]}" || fail "could not seed ${files[*]}"
 
-out=$(dc run --rm -T agent run --model-mode offline --latch traces/KILL) || fail "the run exited non-zero: $out"
+# The judge run's clock. On the real clock, from Nov 30 20:30 UTC its offers are 24 h old and the
+# run would nudge them.
+out=$(dc run --rm -T agent run --model-mode offline --now 2026-11-29T20:30:00Z --latch traces/KILL) || fail "the run exited non-zero: $out"
 echo "$out"
 trace=$(printf '%s\n' "$out" | sed -n 's/^\(traces\/run-[^ ]*\.jsonl\) .*/\1/p' | tail -1)
 [ -n "$trace" ] || fail "no trace path in the run output"

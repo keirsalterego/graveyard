@@ -26,7 +26,7 @@
 //!
 //! # Why it is safe to leave running
 //!
-//! - It binds 127.0.0.1 only (`main.rs`), so nothing off the machine can reach it.
+//! - It binds 127.0.0.1 unless `GRAVEYARD_WATCH_BIND` says otherwise (`main.rs`), so by default nothing off the machine can reach it.
 //! - Every request with a Host other than `127.0.0.1:<port>` or `localhost:<port>` gets 403. A
 //!   web page elsewhere can point its own name at 127.0.0.1 (DNS rebinding), but its requests
 //!   then carry that name, so they are refused.

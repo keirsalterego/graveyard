@@ -1,9 +1,9 @@
 //! Evidence gate (R13): a time the model extracted becomes a fact only if the email backs it.
 //!
 //! The quote must be in the visible subject or body (case, whitespace and datamarks folded),
-//! every weekday it names must fall in the resolved days, the days must sit in a sane window
-//! around the Date header, and a zone must be a real IANA name. Anything else is unverified,
-//! and policy then allows nothing that relies on it.
+//! every weekday it names must fall in the resolved days, a clock time's hour must be among its
+//! numbers, the days must sit near the Date header, and a zone must be a real IANA name. Anything
+//! else is unverified, and policy then allows nothing that relies on it.
 //!
 //! # The problem it solves
 //!
@@ -41,7 +41,7 @@
 //! Tests: `evidence::tests::an_invented_time_is_refused`, `a_time_only_in_hidden_text_is_refused`,
 //! `a_weekday_mismatch_is_refused`, `a_made_up_zone_is_refused`.
 
-use chrono::{DateTime, Datelike, FixedOffset, NaiveDate, NaiveTime, TimeDelta, Weekday};
+use chrono::{DateTime, Datelike, FixedOffset, NaiveDate, NaiveTime, TimeDelta, Timelike, Weekday};
 use chrono_tz::Tz;
 use serde::Serialize;
 
@@ -131,11 +131,17 @@ pub fn check(t: &TimeRef, mail: &Mail, sent: DateTime<FixedOffset>, default_zone
     }
     let at = match &t.time {
         None => None,
-        // A clock time needs a digit in the quote: "Thursday morning" can't yield 09:30.
-        Some(s) if quote.chars().any(|c| c.is_ascii_digit()) => {
-            Some(NaiveTime::parse_from_str(s, "%H:%M").map_err(|_| Refusal::BadTime)?)
+        // A clock time needs its hour among the quote's numbers, as 15, 3 or 1530: "Thursday
+        // morning" can't yield 09:30, and "30 min tomorrow" can't yield 21:00.
+        Some(s) => {
+            let at = NaiveTime::parse_from_str(s, "%H:%M").map_err(|_| Refusal::BadTime)?;
+            let (h, m) = (at.hour(), at.minute());
+            let said = |n: u32| n == h || n == h * 100 + m || ((1..=12).contains(&n) && n % 12 == h % 12);
+            if !quote.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok()).any(said) {
+                return Err(Refusal::BadTime);
+            }
+            Some(at)
         }
-        Some(_) => return Err(Refusal::BadTime),
     };
     let zone = match (&t.tz, t.tz_source) {
         (Some(name), _) => name.parse::<Tz>().map_err(|_| Refusal::BadZone)?,
@@ -230,6 +236,16 @@ mod tests {
         let (m, sent) = mail(&format!("Can we sync soon?{hidden}"));
         let r = check(&time("2026-12-04", "2026-12-04", Some("09:00"), "Friˆ09:00"), &m, sent, KOLKATA);
         assert_eq!(r, Err(Refusal::QuoteNotInEmail));
+    }
+
+    #[test]
+    fn a_clock_time_needs_its_hour_in_the_quote() {
+        let (m, sent) = mail("Thu 3pm, 30 min?");
+        assert!(check(&time("2026-12-03", "2026-12-03", Some("15:00"), "Thuˆ3pm"), &m, sent, KOLKATA).is_ok());
+        let r = check(&time("2026-12-03", "2026-12-03", Some("21:00"), "Thuˆ3pm,ˆ30ˆmin"), &m, sent, KOLKATA);
+        assert_eq!(r, Err(Refusal::BadTime));
+        let r = check(&time("2026-12-03", "2026-12-03", Some("09:30"), "Thu"), &m, sent, KOLKATA);
+        assert_eq!(r, Err(Refusal::BadTime));
     }
 
     #[test]

@@ -35,7 +35,7 @@
 //!   string ([`taint`], rule R14).
 //! - **Model output is untrusted.** The extractor runs with every tool turned off and must
 //!   return JSON that matches a strict schema with no address field ([`extract`]). Every time
-//!   it reports must be found verbatim in the sender's visible text ([`evidence`], rule R13).
+//!   it reports needs a quote from the sender's visible text that names it ([`evidence`], R13).
 //! - **Recipients never come from the model.** [`policy::recipients`] derives them from the
 //!   mail's headers. No step has a free-text address field, and no step forwards or deletes.
 //! - **The server has the last word.** The agent's app password cannot delete, create

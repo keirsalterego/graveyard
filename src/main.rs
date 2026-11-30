@@ -170,7 +170,7 @@ enum Cmd {
         #[arg(long)]
         now: Option<DateTime<Utc>>,
     },
-    /// Live monitoring on 127.0.0.1: follows the newest trace and has a stop button that sets
+    /// Live monitoring on 127.0.0.1 (or GRAVEYARD_WATCH_BIND): follows the newest trace and has a stop button that sets
     /// the kill latch.
     Watch {
         #[arg(long, default_value_t = 7777)]
@@ -486,6 +486,9 @@ fn run(base: &str, password: Option<String>, o: &RunOpts) -> Result<()> {
     println!("report {}", report.display());
     if let Some(e) = error {
         bail!("run stopped: {e}");
+    }
+    if tally.killed {
+        bail!("stopped by the kill latch; the rest waits until `graveyard kill --clear`");
     }
     if tally.budget_reached {
         bail!("stopped at the R9 budget (${} per run); the rest of the inbox waits for the next run", owner.limits.usd_per_run);
