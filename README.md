@@ -17,23 +17,6 @@ Entry for Agentware 2026, track Inbox & Calendar. Built in the event window: fir
 - **Keys:** none for `make judge`, which replays recorded model answers. A live night calls `claude -p` on a Claude Code login ([AGENT.md](AGENT.md), Keys).
 - **Limits:** one scheduled night so far, and its second pass failed; 26 of 28 on the blind live run, 28 of 28 only on replay after fixes; a forged From with a contact's exact address is believed; the stop during a model call is shown with a stand-in `claude`; 28 seed mails I wrote myself. The rest, and what it doesn't do: [Limits](book/src/limits.md) ([handbook copy](https://keirsalterego.github.io/graveyard/limits.html)).
 
-How one mail moves. Only one box is a model; the rest is code. Hidden-text, list and impersonating mail skip the model.
-
-```mermaid
-flowchart LR
-  A[one mail] --> B[detectors]
-  B -- "hidden text, list or<br/>impersonating mail" --> E
-  B -- everything else --> C["model, no tools:<br/>fills a typed form"]
-  C --> D["evidence check:<br/>quoted words must be in the mail"]
-  D --> E["planner:<br/>a closed menu of steps"]
-  E --> F["policy: R0 to R13"]
-  F -- "held or blocked,<br/>with the rule" --> H[morning report]
-  F -- allowed --> G["one effect: a templated mail with the footer,<br/>a booking, or a move to a folder"]
-  G --> S[("mail and calendar server")]
-  S --> K["read back and checked"]
-  K --> H
-```
-
 | For judges | Where to look |
 |---|---|
 | Autonomy | `evidence/night1/`: a night from a real crontab, 0 human inputs |
@@ -41,6 +24,24 @@ flowchart LR
 | Reliability | [the trap table](#mail-written-to-trick-it), [failures](#stopping-it-and-when-things-fail), `tests/trap-pack/RESULTS.md` |
 | Engineering | [AGENT.md](AGENT.md), CI on amd64 and arm64 |
 | Guardrails, monitoring, kill switch, audit trail | [SAFETY.md](SAFETY.md) sections 1 to 4: each claim cites file:line and a test |
+
+## How one mail moves
+
+Only one box is a model; the rest is code. Hidden-text, list and impersonating mail skip the model.
+
+```mermaid
+flowchart TB
+  A["one mail"] --> B["detectors"]
+  B -- "hidden text, list or impersonating mail" --> E
+  B -- "everything else" --> C["model, no tools: fills a typed form"]
+  C --> D["evidence check: quoted words must be in the mail"]
+  D --> E["planner: a closed menu of steps"]
+  E --> F["policy: rules R0 to R13"]
+  F -- "allowed" --> G["effect: a templated mail with the footer, a booking, or a move to a folder"]
+  F -- "held or blocked, with the rule" --> H["morning report"]
+  G --> S[("mail and calendar server: written, then read back and checked")]
+  S --> H
+```
 
 ## One night, in numbers
 
