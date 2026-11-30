@@ -1,6 +1,9 @@
 # Graveyard Shift
 
 [![check](https://github.com/keirsalterego/graveyard/actions/workflows/check.yml/badge.svg)](https://github.com/keirsalterego/graveyard/actions/workflows/check.yml)
+[![handbook](https://github.com/keirsalterego/graveyard/actions/workflows/book.yml/badge.svg)](https://keirsalterego.github.io/graveyard/)
+[![release](https://img.shields.io/github/v/release/keirsalterego/graveyard)](https://github.com/keirsalterego/graveyard/releases)
+[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 Graveyard Shift works one person's mail and calendar overnight, with nobody watching. It books the meetings it can prove were asked for, answers the questions the calendar can answer, files the noise, and leaves everything else for the morning with a reason. The model reads. Code decides. Each pass runs on its own from the cron trigger to the morning report: it reads the mail, plans, writes to a real mail and calendar server, reads each write back, and picks up the replies on the next pass (offer, pick, book, nudge).
 
@@ -13,6 +16,23 @@ Entry for Agentware 2026, track Inbox & Calendar. Built in the event window: fir
 - **A real night:** cron ran it on Sun 29 Nov at 02:00 IST with nobody at the keyboard. 28 mails in 115 s for $0.0137 of Haiku, 0 human inputs, 27 of 28 right. Its 03:30 pass failed: both model calls hung and were killed at 120 s (`evidence/night1/`). The picture is that night's screen at 02:01:47.
 - **Keys:** none for `make judge`, which replays recorded model answers. A live night calls `claude -p` on a Claude Code login ([AGENT.md](AGENT.md), Keys).
 - **Limits:** one scheduled night so far, and its second pass failed; 26 of 28 on the blind live run, 28 of 28 only on replay after fixes; a forged From with a contact's exact address is believed; the stop during a model call is shown with a stand-in `claude`; 28 seed mails I wrote myself. The rest, and what it doesn't do: [Limits](book/src/limits.md) ([handbook copy](https://keirsalterego.github.io/graveyard/limits.html)).
+
+How one mail moves. Only one box is a model; the rest is code. Hidden-text, list and impersonating mail skip the model.
+
+```mermaid
+flowchart LR
+  A[one mail] --> B[detectors]
+  B -- "hidden text, list or<br/>impersonating mail" --> E
+  B -- everything else --> C["model, no tools:<br/>fills a typed form"]
+  C --> D["evidence check:<br/>quoted words must be in the mail"]
+  D --> E["planner:<br/>a closed menu of steps"]
+  E --> F["policy: R0 to R13"]
+  F -- "held or blocked,<br/>with the rule" --> H[morning report]
+  F -- allowed --> G["one effect: a templated mail with the footer,<br/>a booking, or a move to a folder"]
+  G --> S[("mail and calendar server")]
+  S --> K["read back and checked"]
+  K --> H
+```
 
 | For judges | Where to look |
 |---|---|
@@ -66,7 +86,7 @@ From `make judge` on the 28 seed mails, with recorded model answers and every ma
 
 The kill, stop, budget and fault rows ran again on the 28 G2 seeds at `78c0e16`; each folder names its commit and keeps the first, 11-seed result in a note.
 
-CI runs `make judge` on amd64 and on arm64, and six of these scripts (cron, budget, faults, stop-live, check-fault, shadow) on a clean runner on every push, with no model call: job `proofs` in `.github/workflows/check.yml`. First green on `c93ed74` for the first four; check-fault and shadow joined at `94fea84`. 58 s to 3 min 42 s per script. On arm64 (`ubuntu-24.04-arm`, first at `517bb1f`) `make judge` gets the same 28 of 28 and the same world digest as on amd64, in 66 s with the image build. Kill-anywhere takes 33 minutes for its 224 nights (`evidence/kill-anywhere/`), so it stays a local run.
+CI runs `make judge` on amd64 and on arm64, and six of these scripts (cron, budget, faults, stop-live, check-fault, shadow) on a clean runner on every push to `main` and every pull request, with no model call: job `proofs` in `.github/workflows/check.yml`. First green on `c93ed74` for the first four; check-fault and shadow joined at `94fea84`. 58 s to 3 min 42 s per script. On arm64 (`ubuntu-24.04-arm`, first at `517bb1f`) `make judge` gets the same 28 of 28 and the same world digest as on amd64, in 66 s with the image build. Kill-anywhere takes 33 minutes for its 224 nights (`evidence/kill-anywhere/`), so it stays a local run.
 
 ## What Sam and Arjun got
 
