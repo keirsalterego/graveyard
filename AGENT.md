@@ -8,7 +8,7 @@ What the agent is made of, what it can touch, and what it runs on. The safety ru
 
 | Role | Model | How it's called | Measured |
 |---|---|---|---|
-| Extractor: reads one mail and fills a typed form (what the sender wants, the times they named, quoted) | `claude-haiku-5-5`, the default; `run --model` picks another | one `claude -p` child per mail, with no tools, my system prompt (`prompts/extractor.md`) and the answer held to `prompts/extractor.schema.json` (`src/ports/model.rs`) | 28 seed mails: 21 calls, $0.0139, slowest 6.5 s, 28 of 28 as expected (`evidence/model-table/`) |
+| Extractor: reads one mail and fills a typed form (what the sender wants, the times they named, quoted) | `claude-haiku-5-5`, the default; `run --model` picks another | one `claude -p` child per mail, with no tools, my system prompt (`prompts/extractor.md`) and the answer held to `prompts/extractor.schema.json` (`src/ports/model.rs`) | 28 seed mails: 21 calls, $0.0139, slowest 6.5 s, 26 of 28 blind; 28 of 28 after two planner rules written from its misses (`evidence/model-table/`) |
 | Planner | no model | a table of rules in code, first match wins (`src/plan.rs`) | if it went bad: 11,013 arbitrary steps in its place, 0 left the envelope (`tests/compromised_planner.rs`) |
 
 I also ran `claude-sonnet-5-5` as the extractor. It passed the 3 mails it read at 16 times Haiku's cost, then the $0.05 night cap stopped it, so Haiku stays. No other model, embedding or AI service is used. I never send temperature, top_p, top_k, a prefill or a forced tool choice.
@@ -37,7 +37,7 @@ cron or you
 
 - The model sees one mail at a time. It never sees the calendar, another thread, an address it could write to, a credential or a tool.
 - Everything a sender wrote is `Untrusted<T>` (`src/taint.rs`). The compiler won't let it become a recipient: the `compile_fail` doc tests in `src/policy.rs`.
-- The trace is the state. A killed run resumes from it: killed after each of 224 events, 0 effects started after the latch, and every resumed night ends on the same world as a clean one (`evidence/kill-anywhere/`).
+- The server is the state: the handled keyword, Sent and the calendar. A killed run leaves them as they are and the next run picks up from them: killed after each of 224 events, 0 effects started after the latch, and every resumed night ends on the same world as a clean one (`evidence/kill-anywhere/`).
 
 | File | Job |
 |---|---|
@@ -59,7 +59,7 @@ The model calls no tools. These are every write the agent can make, all from cod
 
 | Step | What it writes | Who it reaches | CHECK reads back |
 |---|---|---|---|
-| Reply: offer times, offer others when the asked time is taken, ask for a time, say whether a day is free, one nudge on an offer nobody answered in 24 h | one message from a fixed template, with the AI footer | the thread's people, taken from its headers in code and never from Reply-To; reserved test domains only, `.test`, `.example` and example.com, .net, .org (R0, `src/policy.rs:270`) | the copy in Sent, by Message-ID |
+| Reply: offer times, offer others when the asked time is taken, ask for a time, say whether a day is free, one nudge on an offer nobody answered in 24 h | one message from a fixed template, with the AI footer | the sender, from the From header in code and never from Reply-To; reserved test domains only, `.test`, `.example` and example.com, .net, .org (R0, `src/policy.rs:270`) | the copy in Sent, by Message-ID |
 | Book | an event on the owner's calendar (`If-None-Match: *`, so it never overwrites one), then the invite as our own message | a known contact (R4, R5), inside the owner's hours (R6), at a time the mail backs (R13) | the event and its attendees, and the invite in Sent |
 | Archive | moves the mail to Archive | nobody | the mail's mailboxes |
 | Escalate, Quarantine | nothing; the morning report lists the mail with its reason | the owner, in the report | |

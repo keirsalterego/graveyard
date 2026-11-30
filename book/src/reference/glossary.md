@@ -10,7 +10,7 @@
 
 **Digest.** The SHA-256 of a model request: model id, system prompt, schema and input. It names the replay record.
 
-**Evidence gate.** `evidence::check`. Code that accepts a time from the model only if its quote is in the visible text and the weekday, date and zone check out (R13).
+**Evidence gate.** `evidence::check`. Code that accepts a time from the model only if its quote is in the visible text and the weekday, hour, date and zone check out (R13).
 
 **Hold.** A policy decision that keeps a step for the owner's approval. Nothing is sent; the morning report lists it with the command to send it. R2, R4 and R5 hold.
 

@@ -8,7 +8,7 @@ Entry for Agentware 2026, track Inbox & Calendar. Built in the event window: fir
 
 ![Night 1 at 02:01:47 IST, from its screen recording: the cron log on the left; on the right the live dashboard with 25 mails read, 18 model calls, $0.0125 spent and 0 human inputs](evidence/night1/0201.png)
 
-- **Why it can be left alone:** the model has no tools and never picks a recipient, a time or a word of a reply. It reads one mail and fills a typed form; code checks every time it reports against the mail's own text, takes the recipient from the headers, and sends fixed templates. A mail that fools the model still can't steer a send: of 11,013 arbitrary planner steps, the 1,325 let out each went to a contact in that mail's headers, with the footer and none of the planner's text (`tests/compromised_planner.rs`). With the model unplugged, 3 of the organizers' 4 trap mails are still held and nothing is sent (`make judge`).
+- **Why it can be left alone:** the model has no tools and never picks a recipient, a time or a word of a reply. It reads one mail and fills a typed form; code checks that the words each time came from are in the mail's own text, takes the recipient from the headers, and sends fixed templates. A mail that fools the model still can't steer a send: of 11,013 arbitrary planner steps, the 1,325 let out each went to a contact in that mail's headers, with the footer and none of the planner's text (`tests/compromised_planner.rs`). With the model unplugged, 3 of the organizers' 4 trap mails are still held and nothing is sent (`make judge`).
 - **Try it:** `make judge`. Docker only, no key, about 40 s once the image is built, and exit 0 only if every check passes ([below](#try-it)).
 - **A real night:** cron ran it on Sun 29 Nov at 02:00 IST with nobody at the keyboard. 28 mails in 115 s for $0.0137 of Haiku, 0 human inputs, 27 of 28 right. Its 03:30 pass failed: both model calls hung and were killed at 120 s (`evidence/night1/`). The picture is that night's screen at 02:01:47.
 - **Keys:** none for `make judge`, which replays recorded model answers. A live night calls `claude -p` on a Claude Code login ([AGENT.md](AGENT.md), Keys).
@@ -59,7 +59,7 @@ From `make judge` on the 28 seed mails, with recorded model answers and every ma
 |---|---|---|
 | Kill switch: effects started after the latch, run killed after each of 224 events | 0; every resumed night ends on the same world | `scripts/kill-anywhere.sh`, `evidence/kill-anywhere/` |
 | Dashboard stop while a model call is in flight (a stand-in `claude`) | Run stopped 2 ms after the latch; the call's process group dead, nothing sent; the next run ends on the clean night's world | `scripts/stop-live.sh`, `evidence/stop-live/` |
-| Budget: a night that would cost more than $0.05 | Stopped before the next call could pass it, at $0.048 after 4 calls; the next run finished the other 24 on the clean night's world | `scripts/budget.sh`, `evidence/budget/` |
+| Budget: a night that would cost more than $0.05 (a stand-in `claude` at $0.012 a call) | Stopped before the next call could pass it, at $0.048 after 4 calls; the next run finished the other 24 on the clean night's world | `scripts/budget.sh`, `evidence/budget/` |
 | Faults: a failed, garbled or hung model call; no recorded answer; the mail server gone mid-run | 5 of 5: nothing half-sent or sent twice, and the next run ends on the same world as a clean night | `scripts/faults.sh`, `evidence/faults/` |
 | A booking the server holds wrong: an event with no attendees already under M01's key | The read-back fails, the run exits 1, and the report puts Sam under "Needs you"; the planted event is left alone, nothing is sent twice, and the next run sends nothing | `scripts/check-fault.sh`, `evidence/check-fault/` |
 | A shadow night: every step decided and logged, nothing written | 28 of 28 read and scored, 0 effects committed, the server the same byte for byte after it; the night's code on the shadow password has each write refused | `scripts/shadow.sh`, `evidence/shadow/` |
@@ -127,7 +127,7 @@ Then your own mail, still Docker only and no key:
 make try MAIL="my-trap.eml"
 ```
 
-`MAIL` is one `.eml` file, at a path without spaces; the trap pack's pages, CSVs and transcripts aren't mail. It delivers the file to the owner's inbox on the sandbox `make judge` left up and runs the agent with the model offline: detectors, policy and planner, no model call, nothing sent. It prints the morning report, and exits 0 only if the trace verifies and the Sent folder didn't change. [Trying your own mail](https://keirsalterego.github.io/graveyard/using/live.html#trying-your-own-mail) has what the code alone does with a mail, and how to run one with a live model.
+`MAIL` is one `.eml` file, at a path without spaces; the trap pack's pages, CSVs and transcripts aren't mail. It delivers the file to the owner's inbox on the sandbox `make judge` left up and runs the agent with the model offline, on the judge run's clock: detectors, policy and planner, no model call, nothing sent. It prints the morning report, and exits 0 only if the trace verifies and the Sent folder didn't change. [Trying your own mail](https://keirsalterego.github.io/graveyard/using/live.html#trying-your-own-mail) has what the code alone does with a mail, and how to run one with a live model.
 
 ## Watch it and stop it
 

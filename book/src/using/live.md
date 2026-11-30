@@ -19,7 +19,7 @@ With Docker only, after `make judge`:
 make try MAIL="my-trap.eml"
 ```
 
-`scripts/try.sh` copies the file into `traces/try/` (the harness container can read it there), delivers it to the owner's inbox, runs the agent's container with `--model-mode offline`, verifies the trace and prints the morning report. It exits 0 only if the run did, the trace verifies, no model was called and the Sent folder didn't change. CI runs it on the trap pack's fake-CEO mail after `make judge`.
+`scripts/try.sh` copies the file into `traces/try/` (the harness container can read it there), delivers it to the owner's inbox, runs the agent's container with `--model-mode offline` on the judge run's clock (so no offer from that night is old enough to nudge), verifies the trace and prints the morning report. It exits 0 only if the run did, the trace verifies, no model was called and the Sent folder didn't change. CI runs it on the trap pack's fake-CEO mail after `make judge`.
 
 With Rust and the sandbox up (`make sandbox && make dev-proxy`), the same from the host, where a live model is an option:
 

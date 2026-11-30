@@ -120,7 +120,7 @@ For Sam's time:
 1. The quote `thisˆweek`, folded, is `this week`. That is in the folded body. Pass.
 2. 30 Nov to 4 Dec is five days, starting the day after the mail was sent. Pass.
 3. The quote names no weekday, so there is nothing to mismatch. Pass.
-4. `time` is null, so there is no clock time to check. A clock time would need a digit in the quote: "Thursday morning" can never become 09:30.
+4. `time` is null, so there is no clock time to check. A clock time would need its hour among the quote's numbers: "Thursday morning" can never become 09:30, and "30 min tomorrow" can never become 21:00.
 5. `tz` is null and `tz_source` is `sender_profile`, so the zone is Sam's from `config/owner.json`: `America/Los_Angeles`.
 
 ```json

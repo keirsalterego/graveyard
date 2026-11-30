@@ -51,7 +51,7 @@ cargo run -q -- probe-scope                                # scope: all 5 refuse
 cargo run -q -- run --now 2026-11-29T20:30:00Z
 ```
 
-The second pass reads 0 mails. Every mail the first pass finished carries the `graveyard-handled` keyword, and a mail that hit an error does not, so it is tried again. If a run died between sending a message and marking the mail, the rerun finds the message in Sent by its outbox key and doesn't send it twice.
+The second pass reads 0 mails. Every mail the first pass finished carries the `graveyard-handled` keyword, and a mail that hit an error does not, so it is tried again. If a run died between sending a reply and marking the mail, the rerun finds the message in Sent by its outbox key and doesn't send it twice. A booking is planned again, so it can land on a second slot ([Limits](../limits.md)).
 
 ## 6. Close a loop
 

@@ -34,6 +34,11 @@ What Graveyard Shift doesn't do, doesn't do well, or hasn't been shown to do. I'
 - **R13 trusts the planner's own `verified` flag.** Policy blocks a booking marked unverified; it doesn't recheck one marked verified. The compromised-planner test sets the flag at random, so it doesn't cover a planner that lies about it.
 - **A live answer with no cost field counts as $0,** so R9 wouldn't see that call's price. Every answer recorded so far has one.
 - **Hidden HTML is read from inline styles only,** not stylesheets or classes. When a text/plain part exists, that's what the model reads anyway.
+- **R13 checks a time's words, not its arithmetic.** The quote must be in the mail, a weekday it names must match the date, and a clock time's hour must be among its numbers. "Tomorrow" with no weekday is the model's reading: code only checks that the day sits within 400 days of the Date header (`src/evidence.rs:124`).
+- **A booking retried by a later run can pick a second slot.** The outbox key covers the slot, and the next run plans against a calendar that already holds the first try's event. A reply retried the same way is found in Sent and not sent again. No fault run covers this: `scripts/faults.sh` stops the server before the event is written.
+- **A mail with no Date header ends ERROR every night,** after a paid model call, because "Tuesday" needs a date to resolve against (`src/engine.rs:349`). The owner sees it under "Needs you".
+- **An invite whose zone is a Windows name** ("Pacific Standard Time", as Outlook writes it) is held as "its time zone is unknown": only IANA names parse (`src/detect.rs:139`).
+- **`max_meetings_per_day` counts busy periods, not events** (`src/slots.rs:169`). The agent reads free-busy only, so meetings the server reports as one period count once.
 
 ## Small numbers
 

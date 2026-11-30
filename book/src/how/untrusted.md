@@ -50,7 +50,7 @@ I picked a type over a runtime label because a label works until someone forgets
 The model reads the datamarked mail and fills a schema (see [The model, on a short leash](model.md)). Datamarking lowers the odds an injection works. It doesn't make them zero. So the model's answer is treated as a claim to check, not a fact:
 
 - Its answer must match the schema exactly. There is no address field, and an unknown field is refused.
-- Every time it reports must be backed by a `quote` that is really in the visible text, with a matching weekday, a valid date and a real zone. That is the evidence gate, walked through in [One night](one-night.md#plan-part-2-code-checks-the-model).
+- Every time it reports must be backed by a `quote` that is really in the visible text, with a matching weekday, the hour among its numbers, a valid date and a real zone. That is the evidence gate, walked through in [One night](one-night.md#plan-part-2-code-checks-the-model).
 - A contact picking an offered slot counts only if they were a recipient of the offer and their own lines, not the quoted ones, name exactly one option.
 
 If the model is fully hijacked, the worst it can do is report a wrong intent or a time that fails the gate. It can't add a recipient, write a body or call a tool, because none of those exist on its side of the wall.

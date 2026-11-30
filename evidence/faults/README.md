@@ -40,7 +40,7 @@ The last column is the strongest check. After the recovery run, the whole world 
 
 - **A retry inside the run.** There is none. A failed mail waits for the next run, which is the next night unless someone runs it sooner.
 - **A server that hangs instead of refusing.** Here the connection is refused at once. A server that accepts and never answers would cost up to 30 s per request (the HTTP timeout in `src/ports/mail.rs` and `src/ports/cal.rs`), per mail. I haven't timed that.
-- **A crash after the send and before `effect_committed`.** The next attempt finds the message already in Sent and logs `already_sent: true` instead of sending again; `evidence/approve/` shows that path on a second approval, not on a crash.
+- **A crash after the send and before `effect_committed`.** For a reply, the next attempt finds the message already in Sent and logs `already_sent: true` instead of sending again; `evidence/approve/` shows that path on a second approval, not on a crash. A booking is planned again and can pick a second slot (`book/src/limits.md`).
 
 ### Files
 

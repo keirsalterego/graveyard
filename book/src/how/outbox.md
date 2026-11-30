@@ -41,9 +41,9 @@ event      = /dav/cal/owner%40halcyon.test/default/<key>.ics
 
 The same mail and the same step always give the same key. Before sending, the engine looks for that Message-ID in Sent. Before booking, it PUTs the event with `If-None-Match: *`, so a second PUT gets 412 and changes nothing.
 
-So the server is the record. A run that crashed after the send and before `effect_committed` leaves no local state to repair. The next run builds the same key, finds the message in Sent, and logs `already_sent: true`. `evidence/approve/` shows it: approving the same held step twice sends once.
+So the server is the record. A run that crashed after a reply's send and before `effect_committed` leaves no local state to repair. The next run builds the same key, finds the message in Sent, and logs `already_sent: true`. `evidence/approve/` shows it: approving the same held step twice sends once.
 
-The event goes in before the mail. If the send then fails, a rerun finds the event already there and still sends the mail.
+The event goes in before the mail. If the send then fails, a retry of the same step finds the event already there and still sends the mail. A later night is different: it plans the booking again against a calendar that now holds the first try, so it can pick another slot, and another key ([Limits](../limits.md)).
 
 ## Closing the loop
 

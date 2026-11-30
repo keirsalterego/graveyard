@@ -46,7 +46,7 @@ One server speaks JMAP for mail and CalDAV for the calendar, runs in one contain
 
 No database. The trace is the record of why, and the mail server is the record of what. The outbox key ties them together.
 
-**Why:** fewer moving parts, and a crash leaves nothing to repair. The next run rebuilds the same keys and asks the server what already happened.
+**Why:** fewer moving parts, and a crash leaves nothing to repair. The next run rebuilds the same keys and asks the server what already happened. The exception is a booking, whose key covers a slot the next run may plan differently ([Limits](limits.md)).
 
 **Cost:** a run reads Sent to check for each message, which is slower than a local table. At one owner's inbox, it doesn't matter.
 
